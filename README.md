@@ -8,16 +8,16 @@ Built with Next.js (App Router). The app itself is plain browser JavaScript, kep
 
 ## Features
 
-| Area | What it does |
-|---|---|
-| **Roles** | CEO, Admin, Senior Rep, Rep and Store manager, each with their own portal. Reps see only their own deals. |
-| **Leads, accounts, contacts** | Capture leads, convert them, keep account and contact records. |
-| **Opportunities** | List view as stage boxes (drag a deal into another stage), Board (Kanban) view, priority, close dates, rep assignment, files, activity. |
-| **Quotes** | Quote builder with the price book (tiers, bundles, min/max prices), discount rules and approvals, T&C change requests, expiry. |
-| **Sending quotes** | Email / WhatsApp links and a customer page where the client accepts and e-signs. Acceptance shows on the Quotes list, the opportunity and as a pop-up. |
-| **Invoices & payments** | GST invoices (state codes, GSTIN check, amount in words), part payments, overdue reminders, client payment page (UPI, card, net banking, wallet in test mode). |
-| **Stock** | One warehouse supplying 8 stores. Transfers move through **Requested → Approved → Packed → Dispatched → Received**, with stock reserved on approval, deducted on dispatch and added on receipt. Includes stock levels, low-stock alerts, supplier receipts, count corrections and a movement log. |
-| **Appearance** | Light / Dark / System mode and gradient colour themes: Indigo, Ocean, Sunset, Emerald and Classic blue. |
+| Area                          | What it does                                                                                                                                                                                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Roles**                     | CEO, Admin, Senior Rep, Rep and Store manager, each with their own portal. Reps see only their own deals.                                                                                                                                                                                         |
+| **Leads, accounts, contacts** | Capture leads, convert them, keep account and contact records.                                                                                                                                                                                                                                    |
+| **Opportunities**             | List view as stage boxes (drag a deal into another stage), Board (Kanban) view, priority, close dates, rep assignment, files, activity.                                                                                                                                                           |
+| **Quotes**                    | Quote builder with the price book (tiers, bundles, min/max prices), discount rules and approvals, T&C change requests, expiry.                                                                                                                                                                    |
+| **Sending quotes**            | Email / WhatsApp links and a customer page where the client accepts and e-signs. Acceptance shows on the Quotes list, the opportunity and as a pop-up.                                                                                                                                            |
+| **Invoices & payments**       | GST invoices (state codes, GSTIN check, amount in words), part payments, overdue reminders, client payment page (UPI, card, net banking, wallet in test mode).                                                                                                                                    |
+| **Stock**                     | One warehouse supplying 8 stores. Transfers move through **Requested → Approved → Packed → Dispatched → Received**, with stock reserved on approval, deducted on dispatch and added on receipt. Includes stock levels, low-stock alerts, supplier receipts, count corrections and a movement log. |
+| **Appearance**                | Light / Dark / System mode and gradient colour themes: Indigo, Ocean, Sunset, Emerald and Classic blue.                                                                                                                                                                                           |
 
 ## Getting started
 
@@ -32,11 +32,11 @@ Open <http://localhost:3000>.
 
 ### Demo accounts
 
-| Role | Username | Password |
-|---|---|---|
-| CEO | `ceo` | `ceo123` |
-| Admin | `admin` | `admin123` |
-| Rep | `rep` | `rep123` |
+| Role                    | Username | Password   |
+| ----------------------- | -------- | ---------- |
+| CEO                     | `ceo`    | `ceo123`   |
+| Admin                   | `admin`  | `admin123` |
+| Rep                     | `rep`    | `rep123`   |
 | Store manager (Store 1) | `store1` | `store123` |
 
 To try the stock pipeline end to end, sign in as `store1` in one tab and `admin` in another tab of the same browser. Changes made in one tab show up in the other.
@@ -45,13 +45,13 @@ To start over with the demo data, sign in as CEO and use **Settings → Workspac
 
 ## Scripts
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Builds the runtime, then starts the dev server |
-| `npm run build` | Builds the runtime, then a production build |
-| `npm start` | Serves the production build |
-| `npm run build:runtime` | Rebuilds `public/ceph-crm.js` from `modules/` |
-| `npm run format` | Formats the code with Prettier |
+| Command                 | What it does                                   |
+| ----------------------- | ---------------------------------------------- |
+| `npm run dev`           | Builds the runtime, then starts the dev server |
+| `npm run build`         | Builds the runtime, then a production build    |
+| `npm start`             | Serves the production build                    |
+| `npm run build:runtime` | Rebuilds `public/ceph-crm.js` from `modules/`  |
+| `npm run format`        | Formats the code with Prettier                 |
 
 ## How the code is organised
 

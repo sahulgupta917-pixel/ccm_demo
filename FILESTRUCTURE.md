@@ -71,13 +71,13 @@ ccm_demo/
 
 ## Where to change things
 
-| To change… | Edit |
-|---|---|
-| Colours, gradients, spacing | `app/globals.css` (theme palettes are at the end) |
-| Demo data | `modules/core/seed.js`, `modules/stock/data.js` |
-| Roles and what each role can see | `modules/auth/roles.js`, `modules/opportunities/permissions.js` |
-| Stock pipeline steps and rules | `modules/stock/data.js` |
-| Stock pages | `modules/stock/views.js` |
-| Header and navigation | `components/layout/CrmShell.js`, `modules/auth/portal-render.js` |
+| To change…                       | Edit                                                             |
+| -------------------------------- | ---------------------------------------------------------------- |
+| Colours, gradients, spacing      | `app/globals.css` (theme palettes are at the end)                |
+| Demo data                        | `modules/core/seed.js`, `modules/stock/data.js`                  |
+| Roles and what each role can see | `modules/auth/roles.js`, `modules/opportunities/permissions.js`  |
+| Stock pipeline steps and rules   | `modules/stock/data.js`                                          |
+| Stock pages                      | `modules/stock/views.js`                                         |
+| Header and navigation            | `components/layout/CrmShell.js`, `modules/auth/portal-render.js` |
 
 After editing anything in `modules/`, run `npm run build:runtime`.
