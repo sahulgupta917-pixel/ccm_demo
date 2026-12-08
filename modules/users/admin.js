@@ -2,7 +2,7 @@
 
 // User administration: activate / deactivate and reset password
 const manageableRoles = () =>
-  S.role === 'ceo' ? ['admin', 'rep', 'store'] : S.role === 'admin' ? ['rep', 'store'] : [];
+  S.role === 'ceo' ? ['admin', 'rep'] : S.role === 'admin' ? ['rep'] : [];
 V.users = () =>
   `<div class="flex items-center mb-3"><div class="flex-1"><h1 class="text-xl font-bold">User accounts</h1><p class="mut">Manage portal access and team accounts</p></div><button class="btn btn-p" onclick="openUserForm()">Create account</button></div>` +
   table(

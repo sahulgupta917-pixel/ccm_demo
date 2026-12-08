@@ -9,6 +9,7 @@ const prototypeShell = String.raw`<header class="sticky z-30 card" style="top:en
   </div>
   <div class="hdr-search relative"><span class="ms mut absolute" style="left:10px;top:7px;font-size:20px">search</span><input id="gs" class="inp" aria-label="Search" placeholder="Search Ceph CRM and items... (Ctrl+K)" onkeydown="if(event.key==='Enter'){S.q=this.value;nav('opps')}"><kbd class="hdr-kbd">Ctrl+K</kbd></div>
   <div class="hdr-side hdr-right flex items-center">
+   <button id="ai-btn" class="ai-btn" onclick="aiToggle()" aria-expanded="false" aria-controls="ai-panel" title="Ask AI (demo)"><span class="ms">auto_awesome</span><span class="ai-btn-t">Ask AI</span></button>
    <button class="btn btn-p" onclick="modal('opp')"><span class="ms">add</span>New</button>
    <span class="hdr-div hdr-opt"></span>
    <button id="favorites" class="hdr-ic hdr-opt" title="Favorites" aria-label="Favorites" onclick="toggleFavorites()"><span class="ms">star</span></button>

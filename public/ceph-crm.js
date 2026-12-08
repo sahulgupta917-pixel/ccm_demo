@@ -1052,7 +1052,8 @@ function render() {
   if (sameView) scrollTo(0, y);
   else if (!ed) scrollTo(0, 0);
 }
-addEventListener('hashchange', render);
+// Always call the latest render: later modules wrap it (login gate, portals, Ask AI).
+addEventListener('hashchange', () => render());
 // Later sections define more helpers; the final render() at the end of the file draws the page.
 try {
   render();
@@ -1065,9 +1066,8 @@ const ROLE_CFG = {
   rep: { label: 'Rep portal', owner: 'AL', limit: 0, name: 'Alex Lee' },
   admin: { label: 'Admin portal', owner: 'SC', limit: 5, name: 'Sara Chen' },
   ceo: { label: 'CEO portal', owner: 'TS', limit: 100, name: 'Tony Stark' },
-  store: { label: 'Store portal', owner: '', limit: 0, name: 'Store manager' },
 };
-S.role = ['rep', 'admin', 'ceo', 'store'].includes(S.role) ? S.role : 'rep';
+S.role = ['rep', 'admin', 'ceo'].includes(S.role) ? S.role : 'rep';
 S.invoices = S.invoices || [];
 S.quotes = S.quotes || [];
 S.chat = S.chat || {};
@@ -1845,7 +1845,6 @@ S.quotes.forEach((q) => {
   if (q.status === 'In Review') q.status = 'Pending Admin Approval';
   if (q.status === 'Approved' && !q.invoiceId) newInvoice(q);
 });
-addEventListener('hashchange', render);
 
 // Users seed, login screen, sign in and sign out.
 
@@ -1879,6 +1878,11 @@ S.users = S.users || [
     active: true,
   },
 ];
+// The Stock section was removed: drop its data and store-manager logins left in this browser.
+if (S.stock || S.users.some((u) => u.role === 'store')) {
+  delete S.stock;
+  S.users = S.users.filter((u) => u.role !== 'store');
+}
 if (!S.users.some((u) => u.id === S.authUser)) S.authUser = null;
 function showLogin() {
   const h = document.querySelector('header');
@@ -1894,7 +1898,7 @@ function showLogin() {
  <label class="block">Password<input class="inp mt-1" name="password" type="password" autocomplete="current-password" required></label>
  <div id="login-error" class="text-sm" style="color:var(--err)"></div>
  <button class="btn btn-p w-full justify-center">Sign in</button></form>
- <div class="mt-4 p-3 rounded text-xs" style="background:var(--hov)"><b>Demo accounts</b><br>CEO: ceo / ceo123<br>Admin: admin / admin123<br>Rep: rep / rep123<br>Store manager: store1 / store123</div>
+ <div class="mt-4 p-3 rounded text-xs" style="background:var(--hov)"><b>Demo accounts</b><br>CEO: ceo / ceo123<br>Admin: admin / admin123<br>Rep: rep / rep123</div>
  <p class="mut text-xs mt-3">Prototype login only. Production requires secure server-side authentication.</p>
  </div>`;
 }
@@ -1935,9 +1939,9 @@ function openUserForm(teamId = '') {
   const role = S.role,
     allowed =
       role === 'ceo'
-        ? ['admin', 'rep', 'senior_rep', 'store']
+        ? ['admin', 'rep', 'senior_rep']
         : role === 'admin'
-          ? ['rep', 'senior_rep', 'store']
+          ? ['rep', 'senior_rep']
           : [];
   if (!allowed.length) return toast('You do not have permission to create accounts');
   $('#modal').innerHTML =
@@ -1945,10 +1949,9 @@ function openUserForm(teamId = '') {
  <label class="block">Full name<input class="inp mt-1" name="name" required></label>
  <label class="block">Username<input class="inp mt-1" name="username" required></label>
  <label class="block">Temporary password<input class="inp mt-1" name="password" type="password" minlength="8" required></label>
- <label class="block">Portal role<select class="inp mt-1" name="role" onchange="$('#uf-store').style.display=this.value==='store'?'':'none'">${(teamId ? ['rep', 'senior_rep'] : allowed).map((r) => `<option value="${r}">${r === 'admin' ? 'Admin' : r === 'senior_rep' ? 'Senior Rep' : r === 'store' ? 'Store manager' : 'Rep'}</option>`).join('')}</select></label>
- <label class="block" id="uf-store" style="display:none">Store<select class="inp mt-1" name="storeId">${(S.stock ? S.stock.stores : []).map((st) => `<option value="${st.id}">${E(st.name)}</option>`).join('')}</select><span class="mut text-xs">Store managers only see Stock for this store.</span></label>
+ <label class="block">Portal role<select class="inp mt-1" name="role">${(teamId ? ['rep', 'senior_rep'] : allowed).map((r) => `<option value="${r}">${r === 'admin' ? 'Admin' : r === 'senior_rep' ? 'Senior Rep' : 'Rep'}</option>`).join('')}</select></label>
  <label class="block">Team (reps only)<select class="inp mt-1" name="teamId"><option value="">Unassigned</option>${S.teams.map((t) => `<option value="${t.id}" ${t.id === teamId ? 'selected' : ''}>${E(t.name)}</option>`).join('')}</select></label>
- <div class="mut text-xs">${role === 'ceo' ? 'CEO can create Admin, Rep and Store manager accounts.' : 'Admin can create Rep and Store manager accounts.'}</div>
+ <div class="mut text-xs">${role === 'ceo' ? 'CEO can create Admin and Rep accounts.' : 'Admin can create Rep accounts only.'}</div>
  <div class="flex justify-end gap-2"><button type="button" class="btn" onclick="$('#modal').innerHTML=''">Cancel</button><button class="btn btn-p">Create account</button></div></form></div>`;
 }
 function createUser(e) {
@@ -1956,9 +1959,9 @@ function createUser(e) {
   const v = Object.fromEntries(new FormData(e.target)),
     allowed =
       S.role === 'ceo'
-        ? ['admin', 'rep', 'senior_rep', 'store']
+        ? ['admin', 'rep', 'senior_rep']
         : S.role === 'admin'
-          ? ['rep', 'senior_rep', 'store']
+          ? ['rep', 'senior_rep']
           : [];
   if (!allowed.includes(v.role)) return toast('Not authorised to create this role');
   const senior = v.role === 'senior_rep';
@@ -1977,10 +1980,6 @@ function createUser(e) {
     ownerCode,
     active: true,
   };
-  if (v.role === 'store') {
-    if (!storeOf(v.storeId)) return toast('Choose a store');
-    user.storeId = v.storeId;
-  }
   if (v.role === 'rep') {
     user.teamId = v.teamId || null;
     user.teamLocked = true;
@@ -1988,10 +1987,10 @@ function createUser(e) {
     user.target = DEFAULT_TARGET;
   }
   S.users.push(user);
-  if (v.role !== 'store') OWN[ownerCode] = v.name.trim();
+  OWN[ownerCode] = v.name.trim();
   $('#modal').innerHTML = '';
   save();
-  toast((v.role === 'store' ? 'Store manager' : v.role.toUpperCase()) + ' account created');
+  toast(v.role.toUpperCase() + ' account created');
   render();
 }
 
@@ -2320,7 +2319,7 @@ function deleteContact(i) {
 
 // User administration: activate / deactivate and reset password
 const manageableRoles = () =>
-  S.role === 'ceo' ? ['admin', 'rep', 'store'] : S.role === 'admin' ? ['rep', 'store'] : [];
+  S.role === 'ceo' ? ['admin', 'rep'] : S.role === 'admin' ? ['rep'] : [];
 V.users = () =>
   `<div class="flex items-center mb-3"><div class="flex-1"><h1 class="text-xl font-bold">User accounts</h1><p class="mut">Manage portal access and team accounts</p></div><button class="btn btn-p" onclick="openUserForm()">Create account</button></div>` +
   table(
@@ -2383,7 +2382,6 @@ const APP_ICONS = {
   products: 'inventory_2',
   approvals: 'approval',
   invoices: 'receipt_long',
-  stock: 'warehouse',
   users: 'group',
   settings: 'settings',
 };
@@ -2397,14 +2395,10 @@ const APP_LABELS = {
   products: 'Products',
   approvals: 'Approvals',
   invoices: 'Invoices',
-  stock: 'Stock',
   users: 'User accounts',
   settings: 'Settings',
 };
-const appsForRole = () =>
-  appsForRoleAll().filter(
-    (k) => (k !== 'invoices' || canSeeInvoices()) && (k !== 'stock' || stockAdmin())
-  );
+const appsForRole = () => appsForRoleAll().filter((k) => k !== 'invoices' || canSeeInvoices());
 const appsForRoleAll = () =>
   S.role === 'rep'
     ? ['home', 'leads', 'accounts', 'contacts', 'opps', 'quotes', 'invoices', 'settings']
@@ -2418,7 +2412,6 @@ const appsForRoleAll = () =>
         'products',
         'approvals',
         'invoices',
-        'stock',
         'users',
         'settings',
       ];
@@ -5921,10 +5914,6 @@ function isSeniorRep(u) {
   return !!u && u.role === 'rep' && u.senior === true;
 }
 function roleTitle(u) {
-  if (u && u.role === 'store')
-    return (
-      'STORE MANAGER' + (S.stock && storeOf(u.storeId) ? ' · ' + E(storeOf(u.storeId).name) : '')
-    );
   return isSeniorRep(u) ? 'SENIOR REP' : String((u && u.role) || '').toUpperCase();
 }
 // A Senior Rep can create opportunities (for any rep), and sees all opportunities, teams and rep names.
@@ -7914,880 +7903,472 @@ render = function () {
 addEventListener('hashchange', () => setTimeout(syncFab, 0));
 syncFab();
 
-// Stock: one warehouse supplying eight stores.
-// A store asks for stock (a transfer), and the transfer moves through
-//   Requested → Approved → Packed → Dispatched → Received
-// Stock only changes at two points: it leaves the warehouse on Dispatch and arrives at the store on Receive.
-// Between Approved and Dispatch it is "reserved", so the warehouse can't promise the same units twice.
+// Demo AI assistant ("Ask AI"): a side panel with a fixed set of questions.
+// No AI service is connected. Each answer is worked out from the CRM data this user can see,
+// then shown like a chat reply. Typed questions are matched to the closest fixed question.
 
-const TR_STAGES = ['Requested', 'Approved', 'Packed', 'Dispatched', 'Received'];
-const TR_CLOSED = ['Rejected', 'Cancelled'];
-const TR_ICON = {
-  Requested: 'pending_actions',
-  Approved: 'task_alt',
-  Packed: 'inventory_2',
-  Dispatched: 'local_shipping',
-  Received: 'store',
-  Rejected: 'block',
-  Cancelled: 'cancel',
-};
-const WH = 'wh';
+const AI_QUESTIONS = [
+  {
+    id: 'pipeline',
+    q: 'Summarise my pipeline',
+    icon: 'insights',
+    keys: ['summar', 'pipeline', 'overview', 'how am i'],
+  },
+  {
+    id: 'focus',
+    q: 'What should I focus on today?',
+    icon: 'today',
+    keys: ['focus', 'today', 'priorit', 'what should', 'to do', 'todo'],
+  },
+  {
+    id: 'closing',
+    q: 'Which deals close this month?',
+    icon: 'event',
+    keys: ['close', 'closing', 'this month', 'month'],
+  },
+  {
+    id: 'risk',
+    q: 'Which deals need attention?',
+    icon: 'warning',
+    keys: ['risk', 'attention', 'overdue deal', 'stuck', 'slipping', 'problem'],
+  },
+  {
+    id: 'top',
+    q: 'What are my biggest open deals?',
+    icon: 'leaderboard',
+    keys: ['biggest', 'largest', 'top deal', 'top', 'big'],
+  },
+  {
+    id: 'quotes',
+    q: 'Which quotes are waiting on someone?',
+    icon: 'request_quote',
+    keys: ['quote', 'approval', 'waiting', 'pending'],
+  },
+  {
+    id: 'email',
+    q: 'Draft a follow-up email for my top deal',
+    icon: 'mail',
+    keys: ['email', 'mail', 'draft', 'write', 'follow'],
+  },
+  {
+    id: 'forecast',
+    q: "What's our forecast this quarter?",
+    icon: 'trending_up',
+    keys: ['forecast', 'quarter', 'predict', 'expect'],
+    admin: true,
+  },
+  {
+    id: 'reps',
+    q: 'How is each rep doing against target?',
+    icon: 'groups',
+    keys: ['rep', 'target', 'team', 'leaderboard', 'perform'],
+    admin: true,
+  },
+  {
+    id: 'invoices',
+    q: 'Which invoices are overdue?',
+    icon: 'receipt_long',
+    keys: ['invoice', 'payment', 'overdue', 'unpaid', 'collect'],
+    admin: true,
+  },
+];
 
-function stockInit() {
-  const st = (S.stock = S.stock || {});
-  st.warehouse = st.warehouse || { id: WH, name: 'Main Warehouse', city: '' };
-  st.stores =
-    st.stores ||
-    Array.from({ length: 8 }, (_, i) => ({
-      id: 's' + (i + 1),
-      name: 'Store ' + (i + 1),
-      city: '',
-    }));
-  st.lowAt = st.lowAt ?? 10;
-  st.moves = st.moves || [];
-  st.seq = st.seq || 1000;
-  if (!st.levels) {
-    // demo stock: plenty in the warehouse, a mix of healthy and low counts in the stores
-    st.levels = { [WH]: {} };
-    stockProducts().forEach((p, pi) => {
-      st.levels[WH][p.code] = 120 + ((pi * 37) % 90);
-      st.stores.forEach((s, si) => {
-        st.levels[s.id] = st.levels[s.id] || {};
-        st.levels[s.id][p.code] = (pi * 7 + si * 11) % 34;
+let aiChat = [],
+  aiBusy = false;
+
+const aiIsLead = () => ['admin', 'ceo'].includes(S.role);
+const aiQuestions = () => AI_QUESTIONS.filter((x) => !x.admin || aiIsLead());
+const aiOpen = () => visibleOpps().filter((o) => !o.lost && o.stage < 5);
+const aiWeighted = (list) => list.reduce((a, o) => a + (+o.amount || 0) * (PR[o.stage] / 100), 0);
+const aiSum = (list) => list.reduce((a, o) => a + (+o.amount || 0), 0);
+const aiWho = () => (S.role === 'rep' ? 'your' : 'the team’s');
+const aiOppLink = (o) => `<a class="ai-link" onclick="aiGo('opp',${o.id})">${E(o.name)}</a>`;
+const aiPlural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const aiDaysTxt = (d) =>
+  d === 0
+    ? 'today'
+    : d < 0
+      ? `${-d} day${d === -1 ? '' : 's'} overdue`
+      : `in ${d} day${d === 1 ? '' : 's'}`;
+
+function aiGo(kind, id) {
+  if (innerWidth < 900) aiToggle(false);
+  if (kind === 'opp') nav('opp-detail', id);
+  else if (kind === 'quote') openQuoteRecord(id);
+  else if (kind === 'invoice') openInvoice(id);
+  else if (kind === 'rep') openRep(id);
+}
+
+// ---------- answers: each returns HTML built from live data ----------
+const AI_ANSWERS = {
+  pipeline() {
+    const open = aiOpen(),
+      won = visibleOpps().filter((o) => !o.lost && o.stage === 5),
+      lost = visibleOpps().filter((o) => o.lost);
+    if (!open.length) return `<p>There are no open deals in ${aiWho()} pipeline right now.</p>`;
+    const max = Math.max(
+      ...ST.slice(0, 5).map((_, i) => aiSum(open.filter((o) => o.stage === i))),
+      1
+    );
+    const rows = ST.slice(0, 5)
+      .map((s, i) => {
+        const l = open.filter((o) => o.stage === i),
+          v = aiSum(l);
+        return `<div class="ai-bar"><span>${s}</span><div><i style="width:${Math.max(2, (v / max) * 100)}%"></i></div><b>${M(v)}</b><span class="mut">${l.length}</span></div>`;
+      })
+      .join('');
+    const big = open.slice().sort((a, b) => b.amount - a.amount)[0];
+    return `<p>You have <b>${aiPlural(open.length, 'open deal')}</b> worth <b>${M(aiSum(open))}</b>. Weighted by stage probability, that's about <b>${M(aiWeighted(open))}</b>.</p>
+<div class="ai-bars">${rows}</div>
+<p>So far: <b>${aiPlural(won.length, 'deal')} won</b> (${M(aiSum(won))})${lost.length ? ` and ${lost.length} lost` : ''}. The biggest open deal is ${aiOppLink(big)} at ${M(big.amount)} in ${ST[big.stage]}.</p>`;
+  },
+
+  focus() {
+    const open = aiOpen(),
+      items = [];
+    open
+      .filter((o) => days(o.close) < 0)
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 2)
+      .forEach((o) =>
+        items.push(`Update the close date on ${aiOppLink(o)}: it was due ${fd(o.close)}.`)
+      );
+    (S.tasks || [])
+      .filter((t) => /today|tomorrow/i.test(t.due) && visibleOpps().some((o) => o.id == t.opp))
+      .slice(0, 3)
+      .forEach((t) => {
+        const o = S.opps.find((x) => x.id == t.opp);
+        items.push(
+          `${E(t.t)} <span class="mut">(${E(t.due)}${o ? ' · ' + aiOppLink(o) : ''})</span>`
+        );
       });
-    });
-  }
-  if (!st.transfers) {
-    st.transfers = [];
-    stockSeedTransfers();
-  }
-  // a demo store manager login, so the store side can be tried straight away
-  if (!S.users.some((u) => u.role === 'store'))
-    S.users.push({
-      id: 'u-store1',
-      name: 'Ravi Kumar',
-      username: 'store1',
-      password: 'store123',
-      role: 'store',
-      storeId: 's1',
-      ownerCode: 'ST1',
-      active: true,
-    });
-}
+    open
+      .filter((o) => o.stage >= 3 && days(o.close) >= 0 && days(o.close) <= 14)
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 2)
+      .forEach((o) =>
+        items.push(
+          `Push ${aiOppLink(o)} over the line: ${M(o.amount)} in ${ST[o.stage]}, closing ${aiDaysTxt(days(o.close))}.`
+        )
+      );
+    const pend = aiVisibleQuotes().filter((q) => String(q.status).startsWith('Pending'));
+    if (pend.length && aiIsLead())
+      items.push(
+        `Review ${aiPlural(pend.length, 'quote')} waiting for approval in <a class="ai-link" onclick="nav('approvals')">Approvals</a>.`
+      );
+    if (aiIsLead() && typeof invBalance === 'function') {
+      const od = aiOverdueInvoices();
+      if (od.length)
+        items.push(
+          `Chase ${aiPlural(od.length, 'overdue invoice')} worth ${M(od.reduce((a, i) => a + invBalance(i), 0))}.`
+        );
+    }
+    open
+      .filter((o) => !String(o.next || '').trim())
+      .slice(0, 1)
+      .forEach((o) => items.push(`Add a next step to ${aiOppLink(o)}. It doesn't have one yet.`));
+    if (!items.length)
+      return '<p>Nothing urgent today. A good moment to add new opportunities or follow up on leads.</p>';
+    return `<p>Here's what I'd do first today:</p><ol class="ai-list">${items
+      .slice(0, 6)
+      .map((x) => `<li>${x}</li>`)
+      .join('')}</ol>`;
+  },
 
-// ---------- lookups ----------
-const stockProducts = () => (S.products || []).filter((p) => p.active !== false);
-const productName = (c) => (S.products.find((p) => p.code === c) || { name: c }).name;
-const allLocations = () => [S.stock.warehouse, ...S.stock.stores];
-const locName = (id) => (allLocations().find((l) => l.id === id) || { name: id }).name;
-const storeOf = (id) => S.stock.stores.find((s) => s.id === id);
-const qtyAt = (loc, c) => Number((S.stock.levels[loc] || {})[c] || 0);
-const trOf = (no) => S.stock.transfers.find((t) => t.no === no);
-const trUnits = (t, k = 'req') => t.items.reduce((a, i) => a + Number(i[k] || 0), 0);
-// units promised to stores (Approved / Packed) but still physically in the warehouse
-const reservedQty = (c, except) =>
-  S.stock.transfers
-    .filter((t) => ['Approved', 'Packed'].includes(t.status) && t.no !== except)
-    .reduce(
-      (a, t) => a + t.items.filter((i) => i.c === c).reduce((b, i) => b + Number(i.ok || 0), 0),
-      0
-    );
-const whAvailable = (c, except) => Math.max(0, qtyAt(WH, c) - reservedQty(c, except));
-const inTransitQty = (c, store) =>
-  S.stock.transfers
-    .filter((t) => t.status === 'Dispatched' && (!store || t.store === store))
-    .reduce(
-      (a, t) => a + t.items.filter((i) => i.c === c).reduce((b, i) => b + Number(i.sent || 0), 0),
-      0
-    );
-const isLow = (store, c) => qtyAt(store, c) < S.stock.lowAt;
+  closing() {
+    const now = new Date(),
+      ym = now.toISOString().slice(0, 7),
+      list = aiOpen()
+        .filter((o) => String(o.close).slice(0, 7) === ym)
+        .sort((a, b) => String(a.close).localeCompare(String(b.close)));
+    const month = now.toLocaleString('en-IN', { month: 'long' });
+    if (!list.length) return `<p>No open deals are set to close in ${month}.</p>`;
+    return `<p><b>${aiPlural(list.length, 'deal')}</b> worth <b>${M(aiSum(list))}</b> ${list.length === 1 ? 'is' : 'are'} set to close in ${month} (weighted ${M(aiWeighted(list))}):</p>
+<ul class="ai-list">${list.map((o) => `<li>${aiOppLink(o)} · ${M(o.amount)} · ${ST[o.stage]} · <span class="${days(o.close) < 0 ? 'ai-bad' : 'mut'}">${fd(o.close)} (${aiDaysTxt(days(o.close))})</span></li>`).join('')}</ul>`;
+  },
 
-// ---------- who can do what ----------
-const stockUser = () => S.users.find((u) => u.id === S.authUser) || {};
-const isStoreUser = () => stockUser().role === 'store';
-const myStoreId = () => (isStoreUser() ? stockUser().storeId : null);
-const stockAdmin = () => ['admin', 'ceo'].includes(stockUser().role);
-const canSeeStock = () => stockAdmin() || isStoreUser();
-const visibleTransfers = () =>
-  S.stock.transfers.filter((t) => !isStoreUser() || t.store === myStoreId());
+  risk() {
+    const flagged = aiOpen()
+      .map((o) => {
+        const why = [];
+        if (days(o.close) < 0) why.push(`close date passed (${fd(o.close)})`);
+        if (['High', 'Medium'].includes(o.risk)) why.push(`${o.risk.toLowerCase()} risk`);
+        if (!String(o.next || '').trim()) why.push('no next step');
+        if (o.stage <= 1 && o.amount >= 200000) why.push('large deal still early');
+        return { o, why };
+      })
+      .filter((x) => x.why.length)
+      .sort((a, b) => b.why.length - a.why.length || b.o.amount - a.o.amount);
+    if (!flagged.length)
+      return '<p>All open deals look healthy: close dates ahead, next steps set and no risk flags.</p>';
+    return `<p><b>${aiPlural(flagged.length, 'deal')}</b> worth <b>${M(aiSum(flagged.map((x) => x.o)))}</b> need attention:</p>
+<ul class="ai-list">${flagged
+      .slice(0, 8)
+      .map(
+        ({ o, why }) =>
+          `<li>${aiOppLink(o)} · ${M(o.amount)}<div class="mut">${why.join(' · ')}</div></li>`
+      )
+      .join(
+        ''
+      )}</ul>${flagged.length > 8 ? `<p class="mut">…and ${flagged.length - 8} more.</p>` : ''}`;
+  },
 
-// ---------- changing stock ----------
-function moveStock(loc, c, n, why, ref) {
-  const lv = (S.stock.levels[loc] = S.stock.levels[loc] || {});
-  lv[c] = Math.max(0, Number(lv[c] || 0) + n);
-  S.stock.moves.unshift({
-    at: Date.now(),
-    loc,
-    c,
-    n,
-    why,
-    ref: ref || '',
-    by: stockUser().name || '',
-  });
-  S.stock.moves = S.stock.moves.slice(0, 1500);
-}
-function trLog(t, status, note) {
-  t.status = status;
-  t.history.push({ s: status, at: Date.now(), by: stockUser().name || '', note: note || '' });
-  t.updatedAt = Date.now();
-}
+  top() {
+    const list = aiOpen()
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 5);
+    if (!list.length) return '<p>There are no open deals yet.</p>';
+    const total = aiSum(aiOpen());
+    return `<p>The ${list.length} biggest open deals make up <b>${Math.round((aiSum(list) / total) * 100)}%</b> of ${aiWho()} open pipeline:</p>
+<ol class="ai-list">${list.map((o) => `<li>${aiOppLink(o)} · <b>${M(o.amount)}</b> · ${ST[o.stage]} (${PR[o.stage]}%)${S.role !== 'rep' ? ` · ${E(OWN[o.owner] || o.owner)}` : ''}</li>`).join('')}</ol>`;
+  },
 
-function stockSeedTransfers() {
-  const P = stockProducts();
-  if (!P.length) return;
-  const mk = (store, status, daysAgo, lines) => {
-    const t = {
-      no: 'TR-' + ++S.stock.seq,
-      store,
-      items: lines.map(([pi, q]) => ({ c: P[pi % P.length].code, req: q })),
-      note: '',
-      neededBy: D(5 - daysAgo),
-      createdAt: Date.now() - daysAgo * 864e5,
-      createdBy: 'Store manager',
-      history: [],
-      status: 'Requested',
-    };
-    const steps = TR_STAGES.slice(0, TR_STAGES.indexOf(status) + 1);
-    steps.forEach((s, k) => {
-      if (s === 'Approved') t.items.forEach((i) => (i.ok = i.req));
-      if (s === 'Packed' || s === 'Dispatched') t.items.forEach((i) => (i.sent = i.ok));
-      if (s === 'Dispatched')
-        t.dispatch = { vehicle: 'KA 01 AB 4521', driver: 'Suresh', phone: '' };
-      if (s === 'Received') t.items.forEach((i) => (i.got = i.sent));
-      t.history.push({
-        s,
-        at: t.createdAt + k * 6 * 36e5,
-        by: s === 'Requested' || s === 'Received' ? 'Store manager' : 'Sara Chen',
-        note: '',
-      });
-      t.status = s;
-    });
-    S.stock.transfers.push(t);
-  };
-  mk('s3', 'Received', 6, [
-    [0, 10],
-    [3, 6],
-  ]);
-  mk('s5', 'Dispatched', 2, [
-    [1, 4],
-    [4, 12],
-  ]);
-  mk('s2', 'Packed', 1, [[3, 8]]);
-  mk('s4', 'Approved', 1, [
-    [0, 15],
-    [5, 5],
-  ]);
-  mk('s1', 'Requested', 0, [
-    [2, 6],
-    [4, 10],
-  ]);
-  mk('s7', 'Requested', 0, [[0, 20]]);
-  // the dispatched one has already left the warehouse
-  S.stock.transfers
-    .filter((t) => t.status === 'Dispatched')
-    .forEach((t) => t.items.forEach((i) => (S.stock.levels[WH][i.c] -= i.sent)));
-}
+  quotes() {
+    const qs = aiVisibleQuotes(),
+      groups = [
+        ['Waiting for approval', qs.filter((q) => String(q.status).startsWith('Pending'))],
+        [
+          'Sent, waiting for the client',
+          qs.filter((q) => q.status === 'Sent to client' && !(q.customer && q.customer.status)),
+        ],
+        [
+          'Accepted by the client, not paid yet',
+          qs.filter((q) => q.customer && q.customer.status === 'Accepted' && q.status !== 'Paid'),
+        ],
+        ['Drafts not submitted', qs.filter((q) => q.status === 'Draft')],
+      ].filter(([, l]) => l.length);
+    if (!groups.length) return '<p>No quotes are waiting on anyone right now.</p>';
+    return groups
+      .map(
+        ([t, l]) =>
+          `<p><b>${t}</b> (${l.length})</p><ul class="ai-list">${l
+            .slice(0, 5)
+            .map((q) => {
+              const o = S.opps.find((x) => x.id == q.opp);
+              return `<li><a class="ai-link" onclick="aiGo('quote','${E(q.no)}')">${E(q.no)}</a> · ${M(quoteTotal(q))}${o ? ' · ' + E(o.account) : ''}</li>`;
+            })
+            .join('')}</ul>`
+      )
+      .join('');
+  },
 
-// ---------- pipeline actions ----------
-function stockRequest(e) {
-  e.preventDefault();
-  const f = e.target,
-    store = isStoreUser() ? myStoreId() : f.store.value,
-    codes = [...f.querySelectorAll('[name=c]')].map((x) => x.value),
-    qtys = [...f.querySelectorAll('[name=q]')].map((x) => Math.floor(Number(x.value) || 0)),
-    items = [];
-  codes.forEach((c, k) => {
-    if (!c || qtys[k] <= 0) return;
-    const same = items.find((i) => i.c === c);
-    same ? (same.req += qtys[k]) : items.push({ c, req: qtys[k] });
-  });
-  if (!storeOf(store)) return toast('Choose a store');
-  if (!items.length) return toast('Add at least one product with a quantity');
-  const t = {
-    no: 'TR-' + ++S.stock.seq,
-    store,
-    items,
-    note: f.note.value.trim(),
-    neededBy: f.neededBy.value,
-    createdAt: Date.now(),
-    createdBy: stockUser().name,
-    history: [],
-  };
-  trLog(t, 'Requested', t.note);
-  S.stock.transfers.push(t);
-  $('#modal').innerHTML = '';
-  save();
-  toast(`${t.no} sent to the warehouse`);
-  stockOpen(t.no);
-}
+  email() {
+    const o = aiOpen().sort((a, b) => b.amount - a.amount)[0];
+    if (!o) return '<p>There is no open deal to write about yet.</p>';
+    const c = (S.contacts || []).find((x) => (Array.isArray(x) ? x[2] : x.account) === o.account),
+      first = c ? String(Array.isArray(c) ? c[0] : c.name).split(' ')[0] : 'there',
+      me = (S.users.find((u) => u.id === S.authUser) || {}).name || 'Your account manager',
+      step =
+        o.stage <= 1
+          ? 'set up a short call to understand your requirements in more detail'
+          : o.stage === 2
+            ? 'walk you through the proposed solution and answer any questions from your team'
+            : 'go over the proposal and agree the next steps to get this started',
+      body = `Subject: ${o.account} – next steps
 
-function stockApprove(e, no) {
-  e.preventDefault();
-  const t = trOf(no);
-  if (!t || t.status !== 'Requested' || !stockAdmin()) return;
-  const f = e.target;
-  let short = [];
-  t.items.forEach((i, k) => {
-    const v = Math.max(0, Math.floor(Number(f['ok' + k].value) || 0));
-    i.ok = Math.min(v, i.req);
-  });
-  // check the warehouse can cover everything being promised
-  const need = {};
-  t.items.forEach((i) => (need[i.c] = (need[i.c] || 0) + i.ok));
-  Object.entries(need).forEach(([c, n]) => {
-    if (n > whAvailable(c, no)) short.push(`${productName(c)} (only ${whAvailable(c, no)} free)`);
-  });
-  if (short.length) return toast('Not enough in the warehouse: ' + short.join(', '));
-  if (!trUnits(t, 'ok')) return toast('Approve at least one unit, or reject the request');
-  const cut = t.items.some((i) => i.ok < i.req);
-  trLog(t, 'Approved', f.note.value.trim() || (cut ? 'Approved with reduced quantities' : ''));
-  save();
-  toast(`${no} approved · stock reserved in the warehouse`);
-  render();
-}
+Hi ${first},
 
-function stockReject(no) {
-  const t = trOf(no);
-  if (!t || !['Requested', 'Approved'].includes(t.status) || !stockAdmin()) return;
-  const why = prompt(`Reason for rejecting ${no}?`);
-  if (why === null) return;
-  if (!why.trim()) return toast('Add a reason so the store knows why');
-  t.rejectReason = why.trim();
-  trLog(t, 'Rejected', why.trim());
-  save();
-  toast(`${no} rejected`);
-  render();
-}
+Thank you for your time so far on ${o.name.replace(/^.*? - /, '')}. I wanted to follow up and see how things are moving on your side.
 
-function stockCancel(no) {
-  const t = trOf(no);
-  if (!t || t.status !== 'Requested') return;
-  if (isStoreUser() && t.store !== myStoreId()) return;
-  if (!confirm(`Cancel request ${no}?`)) return;
-  trLog(t, 'Cancelled', 'Cancelled by ' + stockUser().name);
-  save();
-  toast(`${no} cancelled`);
-  render();
-}
+I'd be glad to ${step}. Would you have 30 minutes this week or early next week?
+${o.next ? `\nOn our side, the next step is: ${o.next}.\n` : ''}
+Looking forward to hearing from you.
 
-function stockPack(no) {
-  const t = trOf(no);
-  if (!t || t.status !== 'Approved' || !stockAdmin()) return;
-  const boxes = document.querySelectorAll('[data-pack-check]');
-  if ([...boxes].some((b) => !b.checked)) return toast('Tick every line once it is packed');
-  t.items.forEach((i) => (i.sent = i.ok));
-  trLog(t, 'Packed', '');
-  save();
-  toast(`${no} packed · ready to dispatch`);
-  render();
-}
+Best regards,
+${me}`;
+    return `<p>Here's a follow-up for ${aiOppLink(o)} (${M(o.amount)}, ${ST[o.stage]})${c ? ` to <b>${E(Array.isArray(c) ? c[0] : c.name)}</b>` : ''}:</p>
+<pre class="ai-draft">${E(body)}</pre><button class="btn text-xs mt-2" onclick="aiCopy(this)"><span class="ms">content_copy</span>Copy email</button>`;
+  },
 
-function stockDispatch(e, no) {
-  e.preventDefault();
-  const t = trOf(no);
-  if (!t || t.status !== 'Packed' || !stockAdmin()) return;
-  const short = t.items.filter((i) => i.sent > qtyAt(WH, i.c));
-  if (short.length)
-    return toast(
-      'The warehouse count is lower than what was packed: ' +
-        short.map((i) => productName(i.c)).join(', ')
-    );
-  const v = Object.fromEntries(new FormData(e.target));
-  t.dispatch = {
-    vehicle: v.vehicle.trim(),
-    driver: v.driver.trim(),
-    phone: v.phone.trim(),
-    eta: v.eta,
-  };
-  t.items.forEach(
-    (i) => i.sent && moveStock(WH, i.c, -i.sent, 'Sent to ' + locName(t.store), t.no)
-  );
-  trLog(t, 'Dispatched', v.vehicle ? 'Vehicle ' + v.vehicle.trim() : '');
-  save();
-  toast(`${no} dispatched to ${locName(t.store)}`);
-  render();
-}
+  forecast() {
+    const now = new Date(),
+      q0 = Math.floor(now.getMonth() / 3) * 3,
+      start = new Date(now.getFullYear(), q0, 1),
+      end = new Date(now.getFullYear(), q0 + 3, 0),
+      inQ = (o) => {
+        const d = new Date(o.close + 'T00:00');
+        return d >= start && d <= end;
+      },
+      label = `${start.toLocaleString('en-IN', { month: 'short' })}–${end.toLocaleString('en-IN', { month: 'short' })} ${end.getFullYear()}`,
+      won = visibleOpps().filter((o) => !o.lost && o.stage === 5 && inQ(o)),
+      open = aiOpen().filter(inQ),
+      commit = open.filter((o) => o.stage >= 3),
+      best = aiSum(won) + aiSum(open),
+      likely = aiSum(won) + aiWeighted(open);
+    return `<p>For this quarter (<b>${label}</b>):</p>
+<div class="ai-kpis"><div><span class="mut">Won so far</span><b>${M(aiSum(won))}</b></div><div><span class="mut">Likely</span><b>${M(likely)}</b></div><div><span class="mut">Best case</span><b>${M(best)}</b></div></div>
+<p><b>Likely</b> adds each open deal closing this quarter, weighted by its stage probability. <b>Best case</b> assumes every one of them is won.</p>
+<p>${commit.length ? `The ${aiPlural(commit.length, 'deal')} in Negotiation or later (${M(aiSum(commit))}) are the ones to watch most closely.` : 'No deals closing this quarter are in Negotiation yet.'}</p>`;
+  },
 
-function stockReceive(e, no) {
-  e.preventDefault();
-  const t = trOf(no);
-  if (!t || t.status !== 'Dispatched') return;
-  if (!(stockAdmin() || t.store === myStoreId())) return toast('Only this store can receive it');
-  const f = e.target;
-  t.items.forEach((i, k) => {
-    i.got = Math.max(0, Math.floor(Number(f['got' + k].value) || 0));
-    i.issue = (f['issue' + k] || {}).value || '';
-  });
-  const diff = t.items.filter((i) => i.got !== i.sent);
-  if (diff.length && !f.note.value.trim())
-    return toast('Some counts differ from what was sent. Add a note on what happened.');
-  t.items.forEach((i) => i.got && moveStock(t.store, i.c, i.got, 'Received from warehouse', t.no));
-  t.issues = diff.length > 0;
-  trLog(t, 'Received', f.note.value.trim());
-  save();
-  toast(
-    t.issues
-      ? `${no} received with differences · the warehouse has been told`
-      : `${no} received · stock added to ${locName(t.store)}`
-  );
-  render();
-}
+  reps() {
+    const reps = S.users.filter((u) => u.role === 'rep' && u.active !== false);
+    if (!reps.length || typeof repStats !== 'function')
+      return '<p>There are no reps set up yet.</p>';
+    const stats = reps.map(repStats).sort((a, b) => b.attain - a.attain);
+    const rows = stats
+      .map(
+        (r) =>
+          `<div class="ai-bar"><span><a class="ai-link" onclick="aiGo('rep','${E(r.user.ownerCode)}')">${E(r.user.name)}</a></span><div><i style="width:${Math.min(100, Math.max(2, r.attain))}%"></i></div><b>${Math.round(r.attain)}%</b><span class="mut">${M(r.won)}</span></div>`
+      )
+      .join('');
+    const lead = stats[0],
+      low = stats[stats.length - 1];
+    return `<p>Revenue won against each rep's target:</p><div class="ai-bars">${rows}</div>
+<p><b>${E(lead.user.name)}</b> is ahead at ${Math.round(lead.attain)}% of target.${stats.length > 1 ? ` <b>${E(low.user.name)}</b> is furthest behind at ${Math.round(low.attain)}%, with ${M(low.pipeline)} still open in their pipeline.` : ''}</p>`;
+  },
 
-// Goods arriving at the warehouse from a supplier, and stock-count corrections (Admin / CEO)
-function stockAddSupply(e) {
-  e.preventDefault();
-  if (!stockAdmin()) return;
-  const v = Object.fromEntries(new FormData(e.target)),
-    n = Math.floor(Number(v.qty) || 0);
-  if (!v.c || n <= 0) return toast('Choose a product and quantity');
-  moveStock(
-    WH,
-    v.c,
-    n,
-    'From supplier' + (v.note.trim() ? ' · ' + v.note.trim() : ''),
-    v.ref.trim()
-  );
-  $('#modal').innerHTML = '';
-  save();
-  toast(`${n} × ${productName(v.c)} added to ${locName(WH)}`);
-  render();
-}
-function stockSetCount(e, loc, c) {
-  e.preventDefault();
-  if (!stockAdmin()) return;
-  const v = Object.fromEntries(new FormData(e.target)),
-    n = Math.floor(Number(v.qty));
-  if (!(n >= 0)) return toast('Enter the counted quantity');
-  if (!v.note.trim()) return toast('Add a reason for the correction');
-  const d = n - qtyAt(loc, c);
-  if (d) moveStock(loc, c, d, 'Count correction · ' + v.note.trim(), '');
-  $('#modal').innerHTML = '';
-  save();
-  toast(d ? `${locName(loc)}: ${productName(c)} set to ${n}` : 'No change');
-  render();
-}
-function stockSaveStores(e) {
-  e.preventDefault();
-  if (!stockAdmin()) return;
-  const f = e.target;
-  S.stock.warehouse.name = f.wh_name.value.trim() || S.stock.warehouse.name;
-  S.stock.warehouse.city = f.wh_city.value.trim();
-  S.stock.stores.forEach((s) => {
-    s.name = f['name_' + s.id].value.trim() || s.name;
-    s.city = f['city_' + s.id].value.trim();
-  });
-  S.stock.lowAt = Math.max(0, Math.floor(Number(f.lowAt.value) || 0));
-  save();
-  toast('Stores saved');
-  render();
-}
-
-stockInit();
-
-// Stock pages: pipeline board, transfer record, stock levels, movement log and store settings.
-
-// colour class for a stage (see the stage colours in globals.css)
-const stgCls = (s) => 's-' + String(s).toLowerCase();
-const trChip = (t) => {
-  const k = t.status === 'Received' && t.issues ? 's-issue' : stgCls(t.status);
-  return `<span class="chip st-chip ${k}">${t.status}${t.status === 'Received' && t.issues ? ' · with differences' : ''}</span>`;
+  invoices() {
+    if (!canSeeInvoices()) return '<p>Invoices are visible to Admin and CEO only.</p>';
+    const od = aiOverdueInvoices().sort((a, b) => invOverdueDays(b) - invOverdueDays(a)),
+      open = (S.invoices || []).filter((i) => invIsOpen(i));
+    if (!od.length)
+      return `<p>No invoices are overdue.${open.length ? ` ${aiPlural(open.length, 'invoice')} worth ${M(open.reduce((a, i) => a + invBalance(i), 0))} ${open.length === 1 ? 'is' : 'are'} still open but within terms.` : ''}</p>`;
+    return `<p><b>${aiPlural(od.length, 'invoice')}</b> ${od.length === 1 ? 'is' : 'are'} overdue, with <b>${M(od.reduce((a, i) => a + invBalance(i), 0))}</b> still to collect:</p>
+<ul class="ai-list">${od.map((i) => `<li><a class="ai-link" onclick="aiGo('invoice','${E(i.id)}')">${E(i.no || i.id)}</a> · ${M(invBalance(i))} · <span class="ai-bad">${invOverdueDays(i)} days late</span></li>`).join('')}</ul>`;
+  },
 };
-const trSince = (t) => (t.history[t.history.length - 1] || {}).at || t.createdAt;
-const trLate = (t) =>
-  t.neededBy && !['Received', ...TR_CLOSED].includes(t.status) && days(t.neededBy) < 0;
-const storeLabel = (id) => {
-  const s = storeOf(id);
-  return s ? E(s.name) + (s.city ? ` <span class="mut">· ${E(s.city)}</span>` : '') : E(id);
-};
-// what has to happen next, and who does it
-function trNext(t) {
-  const mine = isStoreUser();
-  return {
-    Requested: mine ? 'Waiting for warehouse approval' : 'Check stock and approve',
-    Approved: mine ? 'Approved · being packed' : 'Pick and pack',
-    Packed: mine ? 'Packed · leaving soon' : 'Ready to dispatch',
-    Dispatched: mine ? 'On the way · confirm when it arrives' : 'On the way · store to confirm',
-    Received: t.issues ? 'Received with differences' : 'Received in full',
-    Rejected: 'Rejected' + (t.rejectReason ? ': ' + t.rejectReason : ''),
-    Cancelled: 'Cancelled',
-  }[t.status];
-}
-const trActionMine = (t) =>
-  isStoreUser()
-    ? t.status === 'Dispatched'
-    : ['Requested', 'Approved', 'Packed'].includes(t.status);
 
-function stockOpen(no) {
-  S.curTr = no;
-  if (location.hash === '#stock-transfer') render();
-  else location.hash = '#stock-transfer';
+function aiVisibleQuotes() {
+  const ids = new Set(visibleOpps().map((o) => String(o.id)));
+  return (S.quotes || []).filter((q) => ids.has(String(q.opp)));
+}
+function aiOverdueInvoices() {
+  if (typeof invIsOpen !== 'function') return [];
+  return (S.invoices || []).filter((i) => invIsOpen(i) && invOverdueDays(i) > 0);
 }
 
-// ---------- main page ----------
-V.stock = () => {
-  if (!canSeeStock())
-    return '<div class="card p-5">Stock is available to Admin, CEO and store managers.</div>';
-  const tabs = [
-    ['pipeline', 'Pipeline', 'conveyor_belt'],
-    ['levels', 'Stock levels', 'inventory'],
-    ['moves', 'Movements', 'swap_horiz'],
-  ].concat(stockAdmin() ? [['stores', 'Stores', 'storefront']] : []);
-  const tab = tabs.some((x) => x[0] === S.stockTab) ? S.stockTab : 'pipeline';
-  const head = `<div class="flex flex-wrap items-center gap-2 mb-3"><div><div class="mut">${isStoreUser() ? storeLabel(myStoreId()) : 'Warehouse → ' + S.stock.stores.length + ' stores'}</div><h1 class="text-xl font-bold">Stock</h1></div><span class="flex-1"></span>
-${stockAdmin() ? `<button class="btn" onclick="stockSupplyModal()"><span class="ms">add_box</span>Receive from supplier</button>` : ''}
-<button class="btn btn-p" onclick="stockRequestModal()"><span class="ms">add</span>Request stock</button></div>
-<div class="st-tabs mb-3">${tabs
+// ---------- matching typed questions ----------
+function aiMatch(text) {
+  const t = text.toLowerCase();
+  let best = null,
+    score = 0;
+  aiQuestions().forEach((x) => {
+    const s = x.keys.reduce((a, k) => a + (t.includes(k) ? k.length : 0), 0);
+    if (s > score) (best = x), (score = s);
+  });
+  return best;
+}
+
+// ---------- panel ----------
+function aiToggle(force) {
+  const p = $('#ai-panel'),
+    open = force ?? !p.classList.contains('open');
+  p.classList.toggle('open', open);
+  p.setAttribute('aria-hidden', String(!open));
+  $('#ai-btn') && $('#ai-btn').setAttribute('aria-expanded', String(open));
+  if (open) {
+    aiDraw();
+    setTimeout(() => $('#ai-input') && $('#ai-input').focus(), 200);
+  }
+}
+function aiChips() {
+  return `<div class="ai-chips">${aiQuestions()
     .map(
-      ([k, l, ic]) =>
-        `<button class="st-tab ${k === tab ? 'on' : ''}" onclick="S.stockTab='${k}';render()"><span class="ms">${ic}</span>${l}</button>`
+      (x) =>
+        `<button class="ai-chip" onclick="aiAsk('${x.id}')" ${aiBusy ? 'disabled' : ''}><span class="ms">${x.icon}</span>${E(x.q)}</button>`
     )
     .join('')}</div>`;
-  return (
-    head +
-    { pipeline: stockPipeline, levels: stockLevels, moves: stockMoves, stores: stockStores }[tab]()
-  );
-};
-
-function stockPipeline() {
-  const q = (S.stockQ || '').trim().toLowerCase(),
-    fStore = isStoreUser() ? '' : S.stockStore || '',
-    all = visibleTransfers().filter(
-      (t) =>
-        (!fStore || t.store === fStore) &&
-        (!q ||
-          (t.no + ' ' + locName(t.store) + ' ' + t.items.map((i) => productName(i.c)).join(' '))
-            .toLowerCase()
-            .includes(q))
-    ),
-    open = all.filter((t) => !TR_CLOSED.includes(t.status)),
-    recentCut = Date.now() - 14 * 864e5;
-
-  // what needs attention right now
-  const todo = isStoreUser()
-    ? [
-        [
-          open.filter((t) => t.status === 'Dispatched').length,
-          'on the way to you · confirm when it arrives',
-          'local_shipping',
-          'dispatched',
-        ],
-        [
-          S.stock.stores.length && stockProducts().filter((p) => isLow(myStoreId(), p.code)).length,
-          'products running low in your store',
-          'warning',
-          'late',
-        ],
-      ]
-    : [
-        [
-          open.filter((t) => t.status === 'Requested').length,
-          'requests waiting for approval',
-          'pending_actions',
-          'requested',
-        ],
-        [
-          open.filter((t) => t.status === 'Approved').length,
-          'to pick and pack',
-          'inventory_2',
-          'approved',
-        ],
-        [
-          open.filter((t) => t.status === 'Packed').length,
-          'ready to dispatch',
-          'local_shipping',
-          'packed',
-        ],
-        [open.filter(trLate).length, 'past their needed-by date', 'schedule', 'late'],
-      ];
-  const attention = todo
-    .filter(([n]) => n)
-    .map(
-      ([n, l, ic, k]) =>
-        `<span class="st-todo s-${k}"><span class="ms">${ic}</span><b>${n}</b> ${l}</span>`
-    )
-    .join('');
-
-  const strip = `<div class="st-strip mb-3">${TR_STAGES.map((s, k) => {
-    const ts = open.filter((t) => t.status === s && (s !== 'Received' || trSince(t) > recentCut));
-    return `<div class="st-step ${stgCls(s)}"><span class="ms st-ic">${TR_ICON[s]}</span><div><div class="st-step-n">${ts.length}</div><div class="mut text-xs">${s}${s === 'Received' ? ' · 14 days' : ''}</div></div>${k < TR_STAGES.length - 1 ? '<span class="ms st-arrow" aria-hidden="true">chevron_right</span>' : ''}</div>`;
-  }).join('')}</div>`;
-
-  const filters = `<div class="flex flex-wrap items-center gap-2 mb-3">${
-    isStoreUser()
-      ? ''
-      : `<select class="inp" style="width:auto" aria-label="Store" onchange="S.stockStore=this.value;render()"><option value="">All stores</option>${S.stock.stores
-          .map(
-            (s) =>
-              `<option value="${s.id}" ${s.id === fStore ? 'selected' : ''}>${E(s.name)}</option>`
-          )
-          .join('')}</select>`
-  }<input class="inp" id="st-q" style="width:240px" placeholder="Search transfer no. or product" value="${E(S.stockQ || '')}" oninput="S.stockQ=this.value;clearTimeout(window.stq);window.stq=setTimeout(()=>{render();const i=$('#st-q');i.focus();i.setSelectionRange(99,99)},250)"><span class="flex-1"></span>${attention ? `<div class="flex flex-wrap gap-2">${attention}</div>` : ''}</div>`;
-
-  const card = (t) =>
-    `<div class="tr-card ${stgCls(t.status)} ${trActionMine(t) ? 'mine' : ''}" onclick="stockOpen('${t.no}')">
-<div class="flex items-center gap-2"><b>${t.no}</b>${trLate(t) ? '<span class="chip st-chip s-late">Late</span>' : ''}${t.issues ? '<span class="chip st-chip s-issue">Differences</span>' : ''}<span class="flex-1"></span><span class="mut text-xs" title="In this stage since">${ago(trSince(t))}</span></div>
-<div class="text-sm mt-1">${isStoreUser() ? E(locName(WH)) + ' → you' : storeLabel(t.store)}</div>
-<div class="mut text-xs">${t.items.length} product${t.items.length === 1 ? '' : 's'} · ${trUnits(t, t.status === 'Requested' ? 'req' : t.status === 'Received' ? 'got' : 'ok')} units${t.neededBy && t.status !== 'Received' ? ' · needed ' + fd(t.neededBy) : ''}</div>
-<div class="tr-next">${trActionMine(t) ? '<span class="ms">arrow_forward</span>' : ''}${E(trNext(t))}</div></div>`;
-
-  const board = `<div class="tr-board">${TR_STAGES.map((s) => {
-    let ts = open.filter((t) => t.status === s).sort((a, b) => trSince(a) - trSince(b));
-    let more = '';
-    if (s === 'Received') {
-      ts = ts.sort((a, b) => trSince(b) - trSince(a));
-      const old = ts.filter((t) => trSince(t) <= recentCut).length;
-      if (!S.stockAllRcv) ts = ts.filter((t) => trSince(t) > recentCut);
-      if (old)
-        more = `<button class="btn w-full justify-center text-xs" onclick="S.stockAllRcv=!S.stockAllRcv;render()">${S.stockAllRcv ? 'Show last 14 days only' : `Show ${old} older`}</button>`;
-    }
-    return `<section class="tr-col card ${stgCls(s)}"><div class="tr-col-head"><span class="st-dot"></span><b>${s}</b><span class="chip">${ts.length}</span></div><div class="tr-col-body">${ts.map(card).join('') || '<div class="tr-empty mut">Nothing here</div>'}${more}</div></section>`;
-  }).join('')}</div>`;
-
-  const closed = all.filter((t) => TR_CLOSED.includes(t.status));
-  const closedList = closed.length
-    ? `<details class="mt-3"><summary class="mut cursor-pointer">${closed.length} rejected or cancelled</summary><div class="mt-2">${table(
-        ['Transfer', 'Store', 'Status', 'Reason', 'When'],
-        closed
-          .sort((a, b) => trSince(b) - trSince(a))
-          .map(
-            (t) =>
-              `<tr class="r" onclick="stockOpen('${t.no}')"><td><b>${t.no}</b></td><td>${storeLabel(t.store)}</td><td>${trChip(t)}</td><td>${E((t.history[t.history.length - 1] || {}).note || '—')}</td><td>${ago(trSince(t))}</td></tr>`
-          )
-          .join('')
-      )}</div></details>`
-    : '';
-  return strip + filters + board + closedList;
 }
-
-// ---------- one transfer ----------
-V['stock-transfer'] = () => {
-  const t = trOf(S.curTr);
-  if (!t || !canSeeStock() || (isStoreUser() && t.store !== myStoreId()))
-    return `<div class="card p-5">Transfer not found. <a class="rep-link" href="#stock">Back to stock</a></div>`;
-  const admin = stockAdmin(),
-    st = t.status,
-    at = (s) => (t.history.filter((h) => h.s === s).slice(-1)[0] || {}).at,
-    reached = TR_CLOSED.includes(st) ? -1 : TR_STAGES.indexOf(st);
-
-  const path = `<div class="tr-path mb-4">${TR_STAGES.map((s, k) => {
-    const cls = k < reached ? 'done' : k === reached ? 'now' : '';
-    return `<div class="tr-path-step ${cls} ${stgCls(s)}"><span class="ms">${k < reached || (k === reached && st === 'Received') ? 'check_circle' : TR_ICON[s]}</span><div><b>${s}</b><div class="mut text-xs">${at(s) ? new Date(at(s)).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—'}</div></div></div>`;
-  }).join('')}</div>`;
-
-  // which per-line inputs this stage needs
-  const mode =
-    st === 'Requested' && admin
-      ? 'approve'
-      : st === 'Approved' && admin
-        ? 'pack'
-        : st === 'Dispatched' && (admin || t.store === myStoreId())
-          ? 'receive'
-          : '';
-  const cols = ['Product', 'Requested']
-    .concat(st === 'Requested' && admin ? ['Warehouse free', 'Approve'] : [])
-    .concat(reached >= 1 ? ['Approved'] : [])
-    .concat(reached >= 2 ? ['Sent'] : [])
-    .concat(mode === 'pack' ? ['Packed?'] : [])
-    .concat(
-      mode === 'receive' ? ['Received', 'Problem'] : reached >= 4 ? ['Received', 'Difference'] : []
-    );
-  const rows = t.items
-    .map((i, k) => {
-      const free = whAvailable(i.c, t.no),
-        diff = (i.got || 0) - (i.sent || 0);
-      return `<tr><td><b>${E(productName(i.c))}</b><div class="mut text-xs">${E(i.c)}</div></td><td>${i.req}</td>${
-        st === 'Requested' && admin
-          ? `<td><span class="chip st-chip ${free >= i.req ? 's-received' : 's-issue'}">${free}</span></td><td><input class="inp" style="width:90px" type="number" min="0" max="${i.req}" name="ok${k}" value="${Math.min(i.req, free)}"></td>`
-          : ''
-      }${reached >= 1 ? `<td>${i.ok ?? '—'}</td>` : ''}${reached >= 2 ? `<td>${i.sent ?? '—'}</td>` : ''}${
-        mode === 'pack'
-          ? `<td><input type="checkbox" data-pack-check aria-label="Packed ${E(productName(i.c))}"></td>`
-          : ''
-      }${
-        mode === 'receive'
-          ? `<td><input class="inp" style="width:90px" type="number" min="0" name="got${k}" value="${i.sent}"></td><td><select class="inp" style="width:auto" name="issue${k}"><option value="">All good</option><option>Short</option><option>Damaged</option><option>Wrong item</option><option>Extra</option></select></td>`
-          : reached >= 4
-            ? `<td>${i.got}</td><td>${diff ? `<span class="chip st-chip s-issue">${diff > 0 ? '+' : ''}${diff}${i.issue ? ' · ' + E(i.issue) : ''}</span>` : '<span class="chip st-chip s-received">Match</span>'}</td>`
-            : ''
-      }</tr>`;
-    })
-    .join('');
-  const itemsTable = `<div class="card overflow-x-auto"><table><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
-
-  // the action panel for this stage and role
-  let action = '';
-  if (mode === 'approve')
-    action = `<label class="block mt-3">Note for the store <span class="mut">(optional)</span><input class="inp mt-1" name="note" placeholder="e.g. Rest will follow next week"></label>
-<div class="flex flex-wrap gap-2 mt-3"><button class="btn btn-p"><span class="ms">task_alt</span>Approve & reserve stock</button><button type="button" class="btn" onclick="stockReject('${t.no}')"><span class="ms">block</span>Reject</button></div>`;
-  else if (mode === 'pack')
-    action = `<div class="flex flex-wrap gap-2 mt-3"><button type="button" class="btn btn-p" onclick="stockPack('${t.no}')"><span class="ms">inventory_2</span>Mark packed</button><button type="button" class="btn" onclick="stockReject('${t.no}')"><span class="ms">block</span>Reject</button></div><p class="mut text-xs mt-2">Tick each line as it goes into the box.</p>`;
-  else if (mode === 'receive')
-    action = `<label class="block mt-3">Note <span class="mut">(required if any count is different)</span><input class="inp mt-1" name="note" placeholder="e.g. 2 units damaged in transit"></label>
-<div class="flex gap-2 mt-3"><button class="btn btn-p"><span class="ms">store</span>Confirm received</button></div><p class="mut text-xs mt-2">Count what actually arrived. Only received units are added to ${E(locName(t.store))}.</p>`;
-  else if (st === 'Packed' && admin)
-    action = `<form class="card p-4 mt-3" onsubmit="stockDispatch(event,'${t.no}')"><b>Dispatch</b><div class="grid sm:grid-cols-2 gap-3 mt-2">
-<label class="block">Vehicle no.<input class="inp mt-1" name="vehicle" placeholder="KA 01 AB 1234"></label><label class="block">Driver<input class="inp mt-1" name="driver"></label>
-<label class="block">Driver phone<input class="inp mt-1" name="phone" type="tel"></label><label class="block">Expected arrival<input class="inp mt-1" name="eta" type="date" value="${D(1)}"></label></div>
-<div class="flex gap-2 mt-3"><button class="btn btn-p"><span class="ms">local_shipping</span>Dispatch now</button></div><p class="mut text-xs mt-2">Stock leaves ${E(locName(WH))} when you dispatch.</p></form>`;
-  else if (st === 'Requested' && (isStoreUser() || admin))
-    action = `<div class="flex gap-2 mt-3"><button class="btn" onclick="stockCancel('${t.no}')"><span class="ms">cancel</span>Cancel request</button></div>`;
-
-  const banner =
-    st === 'Rejected'
-      ? `<div class="st-banner s-rejected mb-3"><span class="ms">block</span><div>Rejected: ${E(t.rejectReason || '')}</div></div>`
-      : st === 'Received' && t.issues
-        ? `<div class="st-banner s-issue mb-3"><span class="ms">report</span><div>Received with differences. ${E((t.history.slice(-1)[0] || {}).note || '')}</div></div>`
-        : st === 'Received'
-          ? `<div class="st-banner s-received mb-3"><span class="ms">verified</span><div>Received in full by ${E((t.history.slice(-1)[0] || {}).by || 'the store')}.</div></div>`
-          : `<div class="st-banner ${stgCls(t.status)} mb-3"><span class="ms">info</span><div><b>Next:</b> ${E(trNext(t))}</div></div>`;
-
-  const ship = t.dispatch
-    ? `<div class="card p-4 mt-3"><b>Shipment</b><div class="grid sm:grid-cols-4 gap-2 mt-2 text-sm"><div><div class="mut text-xs">Vehicle</div>${E(t.dispatch.vehicle || '—')}</div><div><div class="mut text-xs">Driver</div>${E(t.dispatch.driver || '—')}</div><div><div class="mut text-xs">Phone</div>${t.dispatch.phone ? `<a class="rep-link" href="tel:${E(t.dispatch.phone)}">${E(t.dispatch.phone)}</a>` : '—'}</div><div><div class="mut text-xs">Expected</div>${t.dispatch.eta ? fd(t.dispatch.eta) : '—'}</div></div></div>`
-    : '';
-
-  const history = `<div class="card p-4 mt-3"><b>History</b><ol class="tr-hist mt-2">${t.history
-    .slice()
-    .reverse()
-    .map(
-      (h) =>
-        `<li class="${stgCls(h.s)}"><span class="ms">${TR_ICON[h.s] || 'circle'}</span><div><b>${h.s}</b> · ${E(h.by)} <span class="mut text-xs">${new Date(h.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>${h.note ? `<div class="mut text-sm">${E(h.note)}</div>` : ''}</div></li>`
-    )
-    .join('')}</ol></div>`;
-
-  const main =
-    mode === 'approve'
-      ? `<form onsubmit="stockApprove(event,'${t.no}')">${itemsTable}${action}</form>`
-      : mode === 'receive'
-        ? `<form onsubmit="stockReceive(event,'${t.no}')">${itemsTable}${action}</form>`
-        : itemsTable + action;
-
-  return `<a class="rep-link text-sm" href="#stock"><span class="ms" style="font-size:16px;vertical-align:-3px">arrow_back</span> Stock pipeline</a>
-<div class="flex flex-wrap items-center gap-2 mt-2 mb-1"><h1 class="text-xl font-bold">${t.no}</h1>${trChip(t)}${trLate(t) ? '<span class="chip st-chip s-late">Past needed-by date</span>' : ''}</div>
-<p class="mut mb-3">${E(locName(WH))} → <b style="color:var(--tx)">${storeLabel(t.store)}</b> · requested by ${E(t.createdBy)} ${ago(t.createdAt).toLowerCase()}${t.neededBy ? ' · needed by ' + fd(t.neededBy) : ''}${t.note ? ` · “${E(t.note)}”` : ''}</p>
-${TR_CLOSED.includes(st) ? '' : path}${banner}${main}${ship}${history}`;
-};
-
-// ---------- stock levels ----------
-function stockLevels() {
-  const P = stockProducts(),
-    low = S.stock.lowAt;
-  if (isStoreUser()) {
-    const me = myStoreId(),
-      lows = P.filter((p) => isLow(me, p.code));
-    return (
-      `<div class="flex flex-wrap items-center gap-2 mb-2"><p class="mut flex-1">Below ${low} units counts as low.</p>${lows.length ? `<button class="btn btn-p" onclick="stockRequestLow()"><span class="ms">playlist_add</span>Request the ${lows.length} low item${lows.length === 1 ? '' : 's'}</button>` : ''}</div>` +
-      table(
-        ['Product', 'In my store', 'On the way to me', 'Warehouse free', 'Status'],
-        P.map(
-          (p) =>
-            `<tr><td><b>${E(p.name)}</b><div class="mut text-xs">${E(p.code)}</div></td><td><b>${qtyAt(me, p.code)}</b></td><td>${inTransitQty(p.code, me) || '—'}</td><td>${whAvailable(p.code)}</td><td>${isLow(me, p.code) ? '<span class="chip st-chip s-late">Low</span>' : '<span class="chip st-chip s-received">OK</span>'}</td></tr>`
-        ).join('')
+function aiDraw() {
+  const body = $('#ai-body');
+  if (!body) return;
+  const me = (S.users.find((u) => u.id === S.authUser) || {}).name || '';
+  body.innerHTML =
+    (aiChat.length
+      ? ''
+      : `<div class="ai-hello"><div class="ai-orb"><span class="ms">auto_awesome</span></div><b>Hi ${E(me.split(' ')[0])}, ask me about your CRM.</b><p class="mut">Pick a question below. I'll answer from ${S.role === 'rep' ? 'your deals, quotes and tasks' : 'the deals, quotes, invoices and targets you can see'}.</p></div>`) +
+    aiChat
+      .map((m) =>
+        m.who === 'me'
+          ? `<div class="ai-msg me">${E(m.text)}</div>`
+          : `<div class="ai-msg bot"><span class="ai-av ms">auto_awesome</span><div class="ai-bubble">${m.html}</div></div>`
       )
-    );
-  }
-  const stores = S.stock.stores,
-    cell = (loc, c, extra = '') =>
-      `<td class="st-cell ${extra}" title="Click to correct the count" onclick="stockCountModal('${loc}','${E(c)}')">${qtyAt(loc, c)}</td>`;
-  return (
-    `<p class="mut mb-2">Free = in the warehouse minus what's reserved for approved transfers. Store counts in red are below ${low}. Click any count to correct it after a physical count.</p>` +
-    `<div class="card overflow-x-auto"><table class="st-levels"><thead><tr><th>Product</th><th class="st-wh">Warehouse</th><th class="st-wh">Reserved</th><th class="st-wh">Free</th><th>On the way</th>${stores.map((s) => `<th title="${E(s.city || '')}">${E(s.name)}</th>`).join('')}<th>All stores</th></tr></thead><tbody>${P.map(
-      (p) =>
-        `<tr><td><b>${E(p.name)}</b><div class="mut text-xs">${E(p.code)}</div></td>${cell(WH, p.code, 'st-wh')}<td class="st-wh" style="font-weight:400">${reservedQty(p.code) || '—'}</td><td class="st-wh">${whAvailable(p.code)}</td><td>${inTransitQty(p.code) || '—'}</td>${stores
-          .map((s) => cell(s.id, p.code, isLow(s.id, p.code) ? 'st-low' : ''))
-          .join('')}<td>${stores.reduce((a, s) => a + qtyAt(s.id, p.code), 0)}</td></tr>`
-    ).join('')}</tbody></table></div>`
+      .join('') +
+    (aiBusy
+      ? `<div class="ai-msg bot"><span class="ai-av ms">auto_awesome</span><div class="ai-bubble"><span class="ai-dots"><i></i><i></i><i></i></span></div></div>`
+      : '') +
+    `<div class="ai-suggest">${aiChat.length ? '<div class="mut text-xs mb-1">Ask another question</div>' : ''}${aiChips()}</div>`;
+  body.scrollTop = body.scrollHeight;
+}
+function aiAsk(id, typed) {
+  if (aiBusy) return;
+  const x = AI_QUESTIONS.find((q) => q.id === id);
+  aiChat.push({ who: 'me', text: typed || (x ? x.q : '') });
+  aiBusy = true;
+  aiDraw();
+  setTimeout(
+    () => {
+      let html;
+      if (!x || (x.admin && !aiIsLead()))
+        html = `<p>In this demo I can only answer the questions below. Try one of these:</p>`;
+      else
+        try {
+          html = AI_ANSWERS[x.id]();
+        } catch (e) {
+          html = '<p>Sorry, I couldn’t work that out from the current data.</p>';
+        }
+      aiChat.push({ who: 'bot', html });
+      aiBusy = false;
+      aiDraw();
+      // scroll so the start of the answer is in view
+      const msgs = document.querySelectorAll('#ai-body .ai-msg.bot');
+      const last = msgs[msgs.length - 1];
+      if (last) $('#ai-body').scrollTop = last.offsetTop - 70;
+    },
+    700 + Math.random() * 500
+  );
+}
+function aiSubmit(e) {
+  e.preventDefault();
+  const i = $('#ai-input'),
+    text = i.value.trim();
+  if (!text || aiBusy) return;
+  i.value = '';
+  const m = aiMatch(text);
+  aiAsk(m ? m.id : '', text);
+}
+function aiClear() {
+  aiChat = [];
+  aiDraw();
+}
+function aiCopy(btn) {
+  const t = btn.previousElementSibling.textContent;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(
+    () => toast('Email copied'),
+    () => toast('Select the text to copy it')
   );
 }
 
-// ---------- movement log ----------
-function stockMoves() {
-  const me = myStoreId(),
-    f = me || S.stockMoveLoc || '',
-    list = S.stock.moves.filter((m) => !f || m.loc === f).slice(0, 300);
-  return (
-    (me
-      ? ''
-      : `<div class="mb-2"><select class="inp" style="width:auto" aria-label="Location" onchange="S.stockMoveLoc=this.value;render()"><option value="">All locations</option>${allLocations()
-          .map(
-            (l) => `<option value="${l.id}" ${l.id === f ? 'selected' : ''}>${E(l.name)}</option>`
-          )
-          .join('')}</select></div>`) +
-    table(
-      ['When', 'Location', 'Product', 'Change', 'Reason', 'Ref.', 'By'],
-      list
-        .map(
-          (m) =>
-            `<tr><td class="whitespace-nowrap">${new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td><td>${E(locName(m.loc))}</td><td>${E(productName(m.c))}</td><td><b style="color:${m.n > 0 ? 'var(--ok)' : 'var(--err)'}">${m.n > 0 ? '+' : ''}${m.n}</b></td><td>${E(m.why)}</td><td>${m.ref && trOf(m.ref) ? `<a class="rep-link" onclick="stockOpen('${E(m.ref)}')">${E(m.ref)}</a>` : E(m.ref || '—')}</td><td>${E(m.by)}</td></tr>`
-        )
-        .join('')
-    )
-  );
-}
-
-// ---------- stores (Admin / CEO) ----------
-function stockStores() {
-  const mgrs = (id) =>
-    S.users
-      .filter((u) => u.role === 'store' && u.storeId === id)
-      .map((u) => E(u.name) + (u.active === false ? ' <span class="mut">(inactive)</span>' : ''))
-      .join(', ') || '<span class="mut">None yet · add one in User accounts</span>';
-  const row = (l, isWh) =>
-    `<tr><td>${isWh ? '<span class="chip st-chip s-dispatched">Warehouse</span>' : ''}<input class="inp mt-1" name="${isWh ? 'wh_name' : 'name_' + l.id}" value="${E(l.name)}" required></td><td><input class="inp" name="${isWh ? 'wh_city' : 'city_' + l.id}" value="${E(l.city || '')}" placeholder="Area / city"></td><td>${isWh ? '<span class="mut">Admin / CEO</span>' : mgrs(l.id)}</td></tr>`;
-  return `<form onsubmit="stockSaveStores(event)"><div class="card overflow-x-auto"><table><thead><tr><th>Name</th><th>Area / city</th><th>Manager</th></tr></thead><tbody>${row(S.stock.warehouse, true)}${S.stock.stores.map((s) => row(s)).join('')}</tbody></table></div>
-<label class="block mt-3" style="max-width:320px">Low stock alert below (units, per store)<input class="inp mt-1" type="number" min="0" name="lowAt" value="${S.stock.lowAt}"></label>
-<div class="mt-3"><button class="btn btn-p">Save stores</button></div></form>`;
-}
-
-// ---------- modals ----------
-function stockProductOptions(sel) {
-  return stockProducts()
-    .map(
-      (p) =>
-        `<option value="${E(p.code)}" ${p.code === sel ? 'selected' : ''}>${E(p.name)} · free ${whAvailable(p.code)}</option>`
-    )
-    .join('');
-}
-function stockLineRow(c = '', q = '') {
-  return `<div class="flex gap-2 st-line"><select class="inp" name="c" aria-label="Product"><option value="">Choose product</option>${stockProductOptions(c)}</select><input class="inp" style="width:90px" type="number" min="1" name="q" placeholder="Qty" aria-label="Quantity" value="${q}"><button type="button" class="btn" title="Remove line" aria-label="Remove line" onclick="this.parentNode.remove()"><span class="ms">close</span></button></div>`;
-}
-function stockRequestModal(lines = [['', '']]) {
-  const store = isStoreUser()
-    ? `<div class="mut">For <b style="color:var(--tx)">${storeLabel(myStoreId())}</b></div>`
-    : `<label class="block">Store<select class="inp mt-1" name="store" required><option value="">Choose store</option>${S.stock.stores
-        .map(
-          (s) =>
-            `<option value="${s.id}" ${s.id === S.stockStore ? 'selected' : ''}>${E(s.name)}</option>`
-        )
-        .join('')}</select></label>`;
-  $('#modal').innerHTML =
-    `<div class="fixed inset-0 z-40 grid place-items-center p-4" style="background:rgba(0,0,0,.5)" onclick="if(event.target==this)this.parentNode.innerHTML=''"><form class="card p-5 w-full max-w-lg space-y-3" onsubmit="stockRequest(event)"><h2 class="text-lg font-bold">Request stock from ${E(locName(WH))}</h2>${store}
-<div><div class="text-sm mb-1">Products</div><div id="st-lines" class="space-y-2">${lines.map(([c, q]) => stockLineRow(c, q)).join('')}</div><button type="button" class="btn mt-2" onclick="$('#st-lines').insertAdjacentHTML('beforeend',stockLineRow())"><span class="ms">add</span>Add product</button></div>
-<label class="block">Needed by<input class="inp mt-1" type="date" name="neededBy" value="${D(3)}"></label>
-<label class="block">Note <span class="mut">(optional)</span><input class="inp mt-1" name="note" placeholder="e.g. Weekend sale"></label>
-<div class="flex justify-end gap-2"><button type="button" class="btn" onclick="$('#modal').innerHTML=''">Cancel</button><button class="btn btn-p">Send request</button></div></form></div>`;
-}
-function stockRequestLow() {
-  const me = myStoreId(),
-    target = Math.max(S.stock.lowAt * 2, 1);
-  stockRequestModal(
-    stockProducts()
-      .filter((p) => isLow(me, p.code))
-      .map((p) => [p.code, Math.max(1, target - qtyAt(me, p.code) - inTransitQty(p.code, me))])
-  );
-}
-function stockSupplyModal() {
-  $('#modal').innerHTML =
-    `<div class="fixed inset-0 z-40 grid place-items-center p-4" style="background:rgba(0,0,0,.5)" onclick="if(event.target==this)this.parentNode.innerHTML=''"><form class="card p-5 w-full max-w-md space-y-3" onsubmit="stockAddSupply(event)"><h2 class="text-lg font-bold">Receive from supplier</h2><p class="mut">Adds stock to ${E(locName(WH))}.</p>
-<label class="block">Product<select class="inp mt-1" name="c" required><option value="">Choose product</option>${stockProducts()
-      .map((p) => `<option value="${E(p.code)}">${E(p.name)} · now ${qtyAt(WH, p.code)}</option>`)
-      .join('')}</select></label>
-<label class="block">Quantity received<input class="inp mt-1" type="number" min="1" name="qty" required></label>
-<label class="block">Supplier bill / GRN no. <span class="mut">(optional)</span><input class="inp mt-1" name="ref"></label>
-<label class="block">Note <span class="mut">(optional)</span><input class="inp mt-1" name="note" placeholder="Supplier name"></label>
-<div class="flex justify-end gap-2"><button type="button" class="btn" onclick="$('#modal').innerHTML=''">Cancel</button><button class="btn btn-p">Add to warehouse</button></div></form></div>`;
-}
-function stockCountModal(loc, c) {
-  if (!stockAdmin()) return;
-  $('#modal').innerHTML =
-    `<div class="fixed inset-0 z-40 grid place-items-center p-4" style="background:rgba(0,0,0,.5)" onclick="if(event.target==this)this.parentNode.innerHTML=''"><form class="card p-5 w-full max-w-md space-y-3" onsubmit="stockSetCount(event,'${loc}','${E(c)}')"><h2 class="text-lg font-bold">Correct stock count</h2><p class="mut">${E(productName(c))} at ${E(locName(loc))} · system count <b>${qtyAt(loc, c)}</b></p>
-<label class="block">Counted quantity<input class="inp mt-1" type="number" min="0" name="qty" value="${qtyAt(loc, c)}" required></label>
-<label class="block">Reason<input class="inp mt-1" name="note" placeholder="e.g. Monthly stock count" required></label>
-<div class="flex justify-end gap-2"><button type="button" class="btn" onclick="$('#modal').innerHTML=''">Cancel</button><button class="btn btn-p">Save count</button></div></form></div>`;
-}
-
-// Stock access: store managers only ever see the Stock pages for their own store.
-// Admin and CEO get a Stock tab next to the rest of the CRM. Reps don't see stock.
-// Loaded last, so this wrapper is the outermost render.
-
-const STOCK_VIEWS = ['stock', 'stock-transfer'];
-const renderBeforeStock = render;
-render = function () {
-  const u = S.users.find((x) => x.id === S.authUser);
-  const storeMode = !!(
-    S.authUser &&
-    u &&
-    u.active !== false &&
-    u.role === 'store' &&
-    !clientRoute()
-  );
-  document.body.classList.toggle('store-mode', storeMode);
-  if (!storeMode) {
-    // anyone else trying a stock page without access goes home
-    if (
-      S.authUser &&
-      STOCK_VIEWS.includes(location.hash.slice(1)) &&
-      !canSeeStock() &&
-      !clientRoute()
-    )
-      history.replaceState(null, '', '#home');
-    const r = renderBeforeStock.apply(this, arguments);
-    stockNavLink();
-    return r;
-  }
-  S.role = 'store';
-  S.mine = false;
-  let v = location.hash.slice(1);
-  if (!STOCK_VIEWS.includes(v)) {
-    history.replaceState(null, '', '#stock');
-    v = 'stock';
-  }
-  const h = document.querySelector('header');
-  if (h) h.style.display = '';
-  const app = $('#app');
-  app.className = 'p-3 md:p-4 max-w-[1500px] mx-auto';
-  app.innerHTML = V[v]();
-  const n = $('#nav');
-  if (n)
-    n.innerHTML = `<a href="#stock" class="px-3 py-2 font-semibold whitespace-nowrap" style="border-bottom:3px solid var(--pr);color:var(--pr)">Stock${stockBadge()}</a><span class="flex-1"></span><span class="mut self-center px-2">${E(u.name)} · ${roleTitle(u)}</span><a href="#" class="px-3 py-2 mut" onclick="logoutUser();return false">Sign out</a>`;
-  const avatar = $('#user-avatar');
-  if (avatar) {
-    avatar.textContent = initials(u.name);
-    avatar.title = u.name;
-  }
-  if (typeof syncFab === 'function') syncFab();
-};
-
-// Number on the Stock tab: what is waiting on this person
-function stockBadge() {
-  const ts = visibleTransfers(),
-    n = isStoreUser()
-      ? ts.filter((t) => t.status === 'Dispatched').length
-      : ts.filter((t) => ['Requested', 'Approved', 'Packed'].includes(t.status)).length;
-  return n ? `<span class="st-badge" title="Waiting on you">${n}</span>` : '';
-}
-function stockNavLink() {
-  const n = $('#nav');
-  if (!n || !S.authUser || !stockAdmin() || clientRoute() || n.querySelector('[data-stock-nav]'))
-    return;
-  const v = location.hash.slice(1),
-    on = STOCK_VIEWS.includes(v),
-    a = document.createElement('a');
-  a.href = '#stock';
-  a.dataset.stockNav = '1';
-  a.className = 'px-3 py-2 font-semibold whitespace-nowrap';
-  a.style.cssText = on ? 'border-bottom:3px solid var(--pr);color:var(--pr)' : 'color:var(--mut)';
-  a.innerHTML = 'Stock' + stockBadge();
-  if (on)
-    n.querySelectorAll('a').forEach((x) => {
-      x.style.borderBottom = '';
-      x.style.color = 'var(--mut)';
-    });
-  const spacer = n.querySelector('.flex-1');
-  spacer ? n.insertBefore(a, spacer) : n.appendChild(a);
-}
-
-// Store managers can't open CRM sections from links or the keyboard either
-const navBeforeStock = nav;
-nav = function (v) {
-  if (isStoreUser() && !STOCK_VIEWS.includes(v)) return;
-  return navBeforeStock.apply(this, arguments);
-};
-
-addEventListener('hashchange', () => render());
-// another tab (a store or the warehouse) changed a transfer: refresh the stock page
-addEventListener('storage', (e) => {
-  if (e.key === KEY && STOCK_VIEWS.includes(location.hash.slice(1))) setTimeout(() => render(), 0);
+// panel markup, added once
+document.body.insertAdjacentHTML(
+  'beforeend',
+  `<aside id="ai-panel" aria-hidden="true" aria-label="Ask AI">
+<div class="ai-head"><div class="ai-orb sm"><span class="ms">auto_awesome</span></div><div class="flex-1"><b>Ask AI</b><div class="ai-demo">Demo · answers come from your CRM data</div></div>
+<button class="hdr-ic" title="New chat" aria-label="New chat" onclick="aiClear()"><span class="ms">refresh</span></button><button class="hdr-ic" title="Close" aria-label="Close" onclick="aiToggle(false)"><span class="ms">close</span></button></div>
+<div id="ai-body"></div>
+<form class="ai-foot" onsubmit="aiSubmit(event)"><input id="ai-input" class="inp" placeholder="Ask about deals, quotes, targets…" autocomplete="off"><button class="btn btn-p" aria-label="Send"><span class="ms">send</span></button></form>
+</aside>`
+);
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('#ai-panel').classList.contains('open')) aiToggle(false);
 });
+
+// Only for signed-in CRM users; a new sign-in starts a new chat.
+let aiFor = null;
+const renderBeforeAi = render;
+render = function () {
+  const r = renderBeforeAi.apply(this, arguments);
+  const on = !!S.authUser && !clientRoute(),
+    b = $('#ai-btn');
+  if (b) b.style.display = on ? '' : 'none';
+  if (!on) $('#ai-panel').classList.remove('open');
+  if (aiFor !== S.authUser) {
+    aiFor = S.authUser;
+    aiChat = [];
+  }
+  return r;
+};
 try {
   render();
 } catch (e) {}

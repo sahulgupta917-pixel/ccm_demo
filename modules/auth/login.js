@@ -30,6 +30,11 @@ S.users = S.users || [
     active: true,
   },
 ];
+// The Stock section was removed: drop its data and store-manager logins left in this browser.
+if (S.stock || S.users.some((u) => u.role === 'store')) {
+  delete S.stock;
+  S.users = S.users.filter((u) => u.role !== 'store');
+}
 if (!S.users.some((u) => u.id === S.authUser)) S.authUser = null;
 function showLogin() {
   const h = document.querySelector('header');
@@ -45,7 +50,7 @@ function showLogin() {
  <label class="block">Password<input class="inp mt-1" name="password" type="password" autocomplete="current-password" required></label>
  <div id="login-error" class="text-sm" style="color:var(--err)"></div>
  <button class="btn btn-p w-full justify-center">Sign in</button></form>
- <div class="mt-4 p-3 rounded text-xs" style="background:var(--hov)"><b>Demo accounts</b><br>CEO: ceo / ceo123<br>Admin: admin / admin123<br>Rep: rep / rep123<br>Store manager: store1 / store123</div>
+ <div class="mt-4 p-3 rounded text-xs" style="background:var(--hov)"><b>Demo accounts</b><br>CEO: ceo / ceo123<br>Admin: admin / admin123<br>Rep: rep / rep123</div>
  <p class="mut text-xs mt-3">Prototype login only. Production requires secure server-side authentication.</p>
  </div>`;
 }

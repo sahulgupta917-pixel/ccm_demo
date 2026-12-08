@@ -11,7 +11,6 @@ const APP_ICONS = {
   products: 'inventory_2',
   approvals: 'approval',
   invoices: 'receipt_long',
-  stock: 'warehouse',
   users: 'group',
   settings: 'settings',
 };
@@ -25,14 +24,10 @@ const APP_LABELS = {
   products: 'Products',
   approvals: 'Approvals',
   invoices: 'Invoices',
-  stock: 'Stock',
   users: 'User accounts',
   settings: 'Settings',
 };
-const appsForRole = () =>
-  appsForRoleAll().filter(
-    (k) => (k !== 'invoices' || canSeeInvoices()) && (k !== 'stock' || stockAdmin())
-  );
+const appsForRole = () => appsForRoleAll().filter((k) => k !== 'invoices' || canSeeInvoices());
 const appsForRoleAll = () =>
   S.role === 'rep'
     ? ['home', 'leads', 'accounts', 'contacts', 'opps', 'quotes', 'invoices', 'settings']
@@ -46,7 +41,6 @@ const appsForRoleAll = () =>
         'products',
         'approvals',
         'invoices',
-        'stock',
         'users',
         'settings',
       ];

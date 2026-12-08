@@ -5,10 +5,6 @@ function isSeniorRep(u) {
   return !!u && u.role === 'rep' && u.senior === true;
 }
 function roleTitle(u) {
-  if (u && u.role === 'store')
-    return (
-      'STORE MANAGER' + (S.stock && storeOf(u.storeId) ? ' · ' + E(storeOf(u.storeId).name) : '')
-    );
   return isSeniorRep(u) ? 'SENIOR REP' : String((u && u.role) || '').toUpperCase();
 }
 // A Senior Rep can create opportunities (for any rep), and sees all opportunities, teams and rep names.

@@ -61,4 +61,3 @@ S.quotes.forEach((q) => {
   if (q.status === 'In Review') q.status = 'Pending Admin Approval';
   if (q.status === 'Approved' && !q.invoiceId) newInvoice(q);
 });
-addEventListener('hashchange', render);

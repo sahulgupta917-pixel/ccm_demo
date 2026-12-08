@@ -33,7 +33,8 @@ function render() {
   if (sameView) scrollTo(0, y);
   else if (!ed) scrollTo(0, 0);
 }
-addEventListener('hashchange', render);
+// Always call the latest render: later modules wrap it (login gate, portals, Ask AI).
+addEventListener('hashchange', () => render());
 // Later sections define more helpers; the final render() at the end of the file draws the page.
 try {
   render();

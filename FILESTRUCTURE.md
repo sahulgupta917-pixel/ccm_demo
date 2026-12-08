@@ -13,7 +13,7 @@ ccm_demo/
 │  │  ├─ admin/page.js              /admin
 │  │  └─ ceo/page.js                /ceo
 │  ├─ api/health/route.js           /api/health liveness check
-│  ├─ globals.css                   all styles: base, components, stock, gradient themes
+│  ├─ globals.css                   all styles: base, components, gradient themes, Ask AI
 │  ├─ layout.js                     root layout, fonts, viewport, Tailwind CDN
 │  └─ page.js                       /
 │
@@ -48,14 +48,9 @@ ccm_demo/
 │  ├─ settings/                     settings (profile, appearance, company, price book, …),
 │  │                                theme (light/dark and gradient colour themes)
 │  ├─ teams/                        teams, home-board, rep-detail
-│  └─ stock/                        warehouse → 8 stores
-│     ├─ data.js                    stores, stock levels, transfers and all actions
-│     │                             (request, approve, pack, dispatch, receive,
-│     │                             supplier receipts, count corrections)
-│     ├─ views.js                   pipeline board, transfer record, stock levels,
-│     │                             movements, stores settings
-│     └─ portal.js                  store-manager portal (Stock only, own store);
-│                                   Stock tab for Admin/CEO. Loaded last.
+│  └─ ai/
+│     └─ assistant.js               Ask AI demo: side panel, fixed questions, answers from
+│                                   live CRM data. Loaded last.
 │
 ├─ public/ceph-crm.js               GENERATED from modules/ — do not edit
 ├─ scripts/build-runtime.js         joins modules/ (manifest order) into public/ceph-crm.js
@@ -74,10 +69,9 @@ ccm_demo/
 | To change…                       | Edit                                                             |
 | -------------------------------- | ---------------------------------------------------------------- |
 | Colours, gradients, spacing      | `app/globals.css` (theme palettes are at the end)                |
-| Demo data                        | `modules/core/seed.js`, `modules/stock/data.js`                  |
+| Demo data                        | `modules/core/seed.js`                                           |
 | Roles and what each role can see | `modules/auth/roles.js`, `modules/opportunities/permissions.js`  |
-| Stock pipeline steps and rules   | `modules/stock/data.js`                                          |
-| Stock pages                      | `modules/stock/views.js`                                         |
+| Ask AI questions and answers     | `modules/ai/assistant.js` (`AI_QUESTIONS`, `AI_ANSWERS`)         |
 | Header and navigation            | `components/layout/CrmShell.js`, `modules/auth/portal-render.js` |
 
 After editing anything in `modules/`, run `npm run build:runtime`.

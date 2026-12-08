@@ -5,9 +5,8 @@ const ROLE_CFG = {
   rep: { label: 'Rep portal', owner: 'AL', limit: 0, name: 'Alex Lee' },
   admin: { label: 'Admin portal', owner: 'SC', limit: 5, name: 'Sara Chen' },
   ceo: { label: 'CEO portal', owner: 'TS', limit: 100, name: 'Tony Stark' },
-  store: { label: 'Store portal', owner: '', limit: 0, name: 'Store manager' },
 };
-S.role = ['rep', 'admin', 'ceo', 'store'].includes(S.role) ? S.role : 'rep';
+S.role = ['rep', 'admin', 'ceo'].includes(S.role) ? S.role : 'rep';
 S.invoices = S.invoices || [];
 S.quotes = S.quotes || [];
 S.chat = S.chat || {};
