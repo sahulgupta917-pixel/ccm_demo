@@ -2745,30 +2745,32 @@ select.qr-btn {
 }
 
 /* ======================================================================
-   Gradient colour themes (Settings → Appearance → Colour theme)
-   --g1 / --g2  the gradient used on filled things (buttons, logo, bars)
-   --pr         the accent for text and lines, tuned per light / dark mode
+   Colour themes (Settings → Appearance & view → Colour theme)
+   Each theme blends two shades of one colour family (dark → lighter),
+   used only on a few accents: header line, logo, main buttons, active tab.
+   --g1 / --g2  the gradient's dark and light shade
+   --pr         accent for links and lines, tuned for light / dark mode
    ====================================================================== */
 :root,
-:root[data-accent='indigo'] {
-  --g1: #4f46e5;
-  --g2: #c026d3;
-  --pr: #4f46e5;
-}
-:root[data-accent='ocean'] {
-  --g1: #1d4ed8;
-  --g2: #0891b2;
+:root[data-accent='navy'] {
+  --g1: #1e3a8a;
+  --g2: #2563eb;
   --pr: #1d4ed8;
 }
-:root[data-accent='sunset'] {
-  --g1: #c2410c;
-  --g2: #db2777;
-  --pr: #c2410c;
+:root[data-accent='indigo'] {
+  --g1: #312e81;
+  --g2: #4f46e5;
+  --pr: #4338ca;
 }
-:root[data-accent='emerald'] {
-  --g1: #047857;
-  --g2: #0284c7;
-  --pr: #047857;
+:root[data-accent='teal'] {
+  --g1: #134e4a;
+  --g2: #0f766e;
+  --pr: #0f766e;
+}
+:root[data-accent='wine'] {
+  --g1: #4c0519;
+  --g2: #9f1239;
+  --pr: #9f1239;
 }
 :root[data-accent='classic'] {
   --g1: #0b63c5;
@@ -2776,40 +2778,33 @@ select.qr-btn {
   --pr: #0b63c5;
 }
 :root[data-theme='dark'] {
-  --pr: color-mix(in srgb, var(--g1) 55%, #fff);
+  --pr: color-mix(in srgb, var(--g2) 55%, #fff);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --pr: color-mix(in srgb, var(--g1) 55%, #fff);
+    --pr: color-mix(in srgb, var(--g2) 55%, #fff);
   }
 }
 :root {
-  --grad: linear-gradient(120deg, var(--g1), var(--g2));
+  --grad: linear-gradient(135deg, var(--g1), var(--g2));
+  --grad-btn: linear-gradient(180deg, var(--g2), var(--g1));
   --grad-soft: linear-gradient(
-    120deg,
-    color-mix(in srgb, var(--g1) 10%, var(--card)),
-    color-mix(in srgb, var(--g2) 10%, var(--card))
+    135deg,
+    color-mix(in srgb, var(--g2) 7%, var(--card)),
+    color-mix(in srgb, var(--g2) 2%, var(--card))
   );
-  --ring: color-mix(in srgb, var(--g1) 30%, transparent);
+  --ring: color-mix(in srgb, var(--g2) 28%, transparent);
 }
 
-/* page: a soft wash of the theme colours behind everything */
+/* page: a very light tint at the top, fading to the normal background */
 body {
-  background: radial-gradient(
-      900px 420px at 0% -8%,
-      color-mix(in srgb, var(--g1) 11%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      900px 420px at 100% -8%,
-      color-mix(in srgb, var(--g2) 9%, transparent),
-      transparent 70%
-    ),
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--g2) 5%, var(--bg)) 0, var(--bg) 420px)
+      no-repeat,
     var(--bg);
-  background-attachment: fixed;
 }
 
-/* header: gradient stripe on top, gradient logo and avatar */
+/* header: thin gradient line on top, gradient logo and avatar */
 header.card {
   position: relative;
 }
@@ -2817,7 +2812,7 @@ header.card::before {
   content: '';
   position: absolute;
   inset: 0 0 auto 0;
-  height: 3px;
+  height: 2px;
   background: var(--grad);
 }
 .hdr-logo,
@@ -2826,80 +2821,66 @@ header.card::before {
   color: #fff;
 }
 .hdr-brand-name {
-  background: var(--grad);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--tx);
 }
 
-/* active tabs get a gradient underline */
+/* active tab: underline in the theme colour */
 #nav a[style*='border-bottom'],
 #app a[style*='border-bottom:3px'] {
   border-image: var(--grad) 1;
 }
 
-/* buttons */
+/* main buttons: a gentle top-to-bottom shade, like a raised surface */
 .btn-p,
 .btn-p:hover {
-  background: var(--grad);
-  border-color: transparent;
+  background: var(--grad-btn);
+  border-color: color-mix(in srgb, var(--g1) 80%, #000);
   color: #fff;
 }
 .btn-p {
-  background-size: 160% 100%;
-  background-position: 0% 0;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--g1) 30%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 1px 2px rgba(15, 23, 42, 0.18);
   transition:
-    background-position 0.35s var(--ease),
-    box-shadow 0.2s var(--ease);
+    filter 0.15s var(--ease),
+    box-shadow 0.15s var(--ease);
 }
 .btn-p:hover {
-  filter: none;
-  background-size: 160% 100%;
-  background-position: 100% 0;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--g2) 35%, transparent);
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 3px 8px color-mix(in srgb, var(--g1) 25%, transparent);
+}
+.btn-p:active {
+  filter: brightness(0.95);
 }
 
-/* page titles */
-#app h1.text-xl {
-  background: var(--grad);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  width: fit-content;
-}
-
-/* opportunity cards: a gradient edge in the theme colours */
+/* opportunity cards: a thin edge in the theme colour */
 .kc,
 .lane-card {
   border-left-color: transparent;
   background:
     linear-gradient(var(--card), var(--card)) padding-box,
-    linear-gradient(180deg, var(--g1), var(--g2)) border-box;
+    linear-gradient(180deg, var(--g2), var(--g1)) border-box;
 }
 .lane.over {
-  border-color: var(--g1);
+  border-color: var(--g2);
   background: var(--grad-soft);
 }
 
 /* sign-in screen */
 #app.login-screen {
   background: radial-gradient(
-      700px 500px at 15% 10%,
-      color-mix(in srgb, var(--g1) 35%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      700px 500px at 90% 90%,
-      color-mix(in srgb, var(--g2) 32%, transparent),
+      900px 600px at 50% -10%,
+      color-mix(in srgb, var(--g2) 12%, transparent),
       transparent 70%
     ),
     var(--bg);
   max-width: none;
 }
 #app.login-screen > .card {
-  box-shadow: 0 20px 50px color-mix(in srgb, var(--g1) 18%, transparent);
-  border-top: 4px solid transparent;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.1);
+  border-top: 3px solid transparent;
   background:
     linear-gradient(var(--card), var(--card)) padding-box,
     var(--grad) border-box;
@@ -2910,7 +2891,7 @@ header.card::before {
   height: 22px;
   border-radius: 50%;
   flex-shrink: 0;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 
 /* ---------- Ask AI (demo assistant) ---------- */
@@ -2937,7 +2918,7 @@ header.card::before {
 }
 .ai-btn:hover,
 .ai-btn[aria-expanded='true'] {
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--g2) 28%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--g1) 18%, transparent);
   transform: translateY(-1px);
 }
 @media (max-width: 640px) {
@@ -2991,7 +2972,7 @@ header.card::before {
   border-radius: 16px;
   color: #fff;
   background: var(--grad);
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--g1) 30%, transparent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--g1) 20%, transparent);
 }
 .ai-orb .ms {
   font-size: 28px;

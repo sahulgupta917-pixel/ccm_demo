@@ -27,18 +27,21 @@ applyTheme();
 
 // Colour palette (gradient accents), stored per browser
 const ACCENTS = [
-  ['indigo', 'Indigo', '#4f46e5', '#c026d3'],
-  ['ocean', 'Ocean', '#1d4ed8', '#0891b2'],
-  ['sunset', 'Sunset', '#c2410c', '#db2777'],
-  ['emerald', 'Emerald', '#047857', '#0284c7'],
+  ['navy', 'Navy', '#1e3a8a', '#2563eb'],
+  ['indigo', 'Indigo', '#312e81', '#4f46e5'],
+  ['teal', 'Teal', '#134e4a', '#0f766e'],
+  ['wine', 'Wine', '#4c0519', '#9f1239'],
   ['classic', 'Classic blue', '#0b63c5', '#0b63c5'],
 ];
+// themes from the earlier version map to their closest new one
+const ACCENT_RENAMED = { ocean: 'navy', sunset: 'wine', emerald: 'teal' };
 const getAccent = () => {
   try {
-    const a = localStorage.getItem('sc-accent');
-    return ACCENTS.some((x) => x[0] === a) ? a : 'indigo';
+    let a = localStorage.getItem('sc-accent');
+    a = ACCENT_RENAMED[a] || a;
+    return ACCENTS.some((x) => x[0] === a) ? a : 'navy';
   } catch (e) {
-    return 'indigo';
+    return 'navy';
   }
 };
 function applyAccent() {
